@@ -11,7 +11,7 @@
  */
 
 // 화면 쪽 구글 로그인용 클라이언트 ID (구글 클라우드 콘솔에서 만든 것). 비밀 아님
-var CLIENT_ID = "";
+var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
 var VERSION = "2026-12-07.1";
