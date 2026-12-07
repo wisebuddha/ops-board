@@ -3,3 +3,4 @@ private/
 backend/.clasp.json
 *.bak
 node_modules/
+__pycache__/
