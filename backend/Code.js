@@ -1,0 +1,244 @@
+/* 운영 보드 뒷단 — 회사 계정 시트에 붙은 Apps Script 웹앱
+ *
+ * 화면(GitHub Pages)은 껍데기만 있고, 데이터는 이 시트의 「docs」 탭에만 있다.
+ * 들어오는 길은 둘:
+ *   1. 사람: 화면에서 구글 로그인 → op:"login" 으로 구글 ID 토큰을 넘김 → 「허용 명단」에 있으면 보드 토큰(14일)을 내줌
+ *   2. 세션(Claude): 로컬에만 있는 세션 키 → 여기에는 그 키의 SHA-256 만 둔다
+ * 나머지 op 는 보드 토큰이나 세션 키가 맞아야 돈다.
+ *
+ * 문서 모양은 Claude 판 저장소와 같다: path = "모음/id", data = JSON 객체, version = 고칠 때마다 +1.
+ * update 는 객체끼리 깊게 합치고(배열 · 값은 통째로 바꿈), {"__delete__":true} 는 그 칸을 지운다.
+ */
+
+// 화면 쪽 구글 로그인용 클라이언트 ID (구글 클라우드 콘솔에서 만든 것). 비밀 아님
+var CLIENT_ID = "";
+// 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
+var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
+var VERSION = "2026-12-07.1";
+
+var TOKEN_DAYS = 14;
+var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
+var DOCS = "docs", ALLOW = "허용 명단", LOG = "기록";
+
+/* ---------- 처음 한 번: 편집기에서 setup 실행 ---------- */
+function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty("SHEET_ID", ss.getId());
+  if (!props.getProperty("SECRET")) props.setProperty("SECRET", Utilities.getUuid() + Utilities.getUuid());
+  var d = ss.getSheetByName(DOCS) || ss.insertSheet(DOCS);
+  if (d.getLastRow() === 0) d.appendRow(["path", "version", "updatedAt", "updatedBy", "data (JSON, 길면 오른쪽 칸으로 이어짐)"]);
+  d.setFrozenRows(1);
+  var a = ss.getSheetByName(ALLOW) || ss.insertSheet(ALLOW);
+  if (a.getLastRow() === 0) {
+    a.appendRow(["이메일", "메모"]);
+    a.appendRow(["yongseok.lee@generativelab.co.kr", "처음 넣은 사람"]);
+  }
+  a.setFrozenRows(1);
+  var l = ss.getSheetByName(LOG) || ss.insertSheet(LOG);
+  if (l.getLastRow() === 0) l.appendRow(["시각", "누가", "무엇", "문서"]);
+  l.setFrozenRows(1);
+  var first = ss.getSheetByName("시트1") || ss.getSheetByName("Sheet1");
+  if (first && ss.getSheets().length > 1) ss.deleteSheet(first);
+  UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=x", { muteHttpExceptions: true }); // 외부 요청 권한을 이때 받아 둔다
+  return "setup 끝";
+}
+
+/* ---------- 입구 ---------- */
+function doGet() {
+  return json_({ ok: true, ping: VERSION });
+}
+
+function doPost(e) {
+  var req;
+  try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, code: "bad-request" }); }
+  try {
+    if (req.op === "login") return json_(login_(req.idToken));
+    var who = auth_(req);
+    if (!who) return json_({ ok: false, code: "unauthenticated" });
+    switch (req.op) {
+      case "list": return json_(list_(req.rev));
+      case "write": return json_(write_(req.ops || [], who));
+      default: return json_({ ok: false, code: "bad-op" });
+    }
+  } catch (err) {
+    return json_({ ok: false, code: err.code || "error", message: String(err.message || err) });
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function fail_(code, message) { var e = new Error(message || code); e.code = code; throw e; }
+
+/* ---------- 로그인 · 확인 ---------- */
+function login_(idToken) {
+  if (!CLIENT_ID) fail_("not-configured", "뒷단에 클라이언트 ID 가 아직 없습니다");
+  if (!idToken) fail_("bad-request");
+  var r = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) fail_("bad-google-token");
+  var t = JSON.parse(r.getContentText());
+  if (t.aud !== CLIENT_ID) fail_("bad-google-token", "다른 앱의 토큰");
+  if (String(t.email_verified) !== "true") fail_("bad-google-token", "확인 안 된 메일");
+  if (Number(t.exp) * 1000 < Date.now()) fail_("bad-google-token", "만료");
+  var email = String(t.email || "").toLowerCase();
+  if (!allowed_(email, true)) { log_(email, "로그인 거절", ""); return { ok: false, code: "not-allowed", email: email }; }
+  var exp = Date.now() + TOKEN_DAYS * 864e5;
+  log_(email, "로그인", "");
+  return { ok: true, token: sign_({ e: email, x: exp }), email: email, exp: exp };
+}
+
+function auth_(req) {
+  if (req.key) {
+    if (SESSION_KEY_SHA256 && sha256_(req.key) === SESSION_KEY_SHA256) return "세션";
+    return null;
+  }
+  var p = verify_(req.token);
+  if (!p || p.x < Date.now()) return null;
+  if (!allowed_(p.e, false)) return null; // 명단에서 빼면 바로 막힌다(5분 캐시)
+  return p.e;
+}
+
+function allowed_(email, fresh) {
+  var cache = CacheService.getScriptCache();
+  var list = fresh ? null : cache.get("allow");
+  if (list === null) {
+    var sh = sheet_(ALLOW);
+    var v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues() : [];
+    list = v.map(function (r) { return String(r[0]).trim().toLowerCase(); }).filter(String).join("\n");
+    cache.put("allow", list, 300);
+  }
+  return list.split("\n").indexOf(String(email).toLowerCase()) >= 0;
+}
+
+function sign_(payload) {
+  var body = Utilities.base64EncodeWebSafe(JSON.stringify(payload));
+  return body + "." + hmac_(body);
+}
+
+function verify_(token) {
+  if (!token || token.indexOf(".") < 0) return null;
+  var parts = token.split(".");
+  if (hmac_(parts[0]) !== parts[1]) return null;
+  try { return JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(parts[0])).getDataAsString()); } catch (e) { return null; }
+}
+
+function hmac_(s) {
+  var secret = PropertiesService.getScriptProperties().getProperty("SECRET");
+  if (!secret) fail_("not-configured", "setup 을 먼저 실행해야 합니다");
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, secret)).replace(/=+$/, "");
+}
+
+function sha256_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ("0" + (b & 255).toString(16)).slice(-2); }).join("");
+}
+
+/* ---------- 데이터 ---------- */
+function sheet_(name) {
+  var id = PropertiesService.getScriptProperties().getProperty("SHEET_ID");
+  if (!id) fail_("not-configured", "setup 을 먼저 실행해야 합니다");
+  return SpreadsheetApp.openById(id).getSheetByName(name);
+}
+
+function rev_() { return Number(PropertiesService.getScriptProperties().getProperty("REV") || 0); }
+
+function readAll_() {
+  var sh = sheet_(DOCS), n = sh.getLastRow() - 1, out = {};
+  if (n < 1) return out;
+  var w = Math.max(5, sh.getLastColumn());
+  var rows = sh.getRange(2, 1, n, w).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!r[0]) continue;
+    out[r[0]] = { row: i + 2, version: Number(r[1]) || 0, updatedAt: r[2] ? String(r[2]) : "", updatedBy: String(r[3] || ""), data: JSON.parse(r.slice(4).join("") || "{}") };
+  }
+  return out;
+}
+
+function list_(clientRev) {
+  var rev = rev_();
+  if (clientRev !== undefined && Number(clientRev) === rev) return { ok: true, rev: rev, same: true };
+  var all = readAll_(), docs = {};
+  for (var p in all) docs[p] = { data: all[p].data, version: all[p].version, updatedAt: all[p].updatedAt };
+  return { ok: true, rev: rev, docs: docs };
+}
+
+/* ops: [{op:"set"|"update"|"add"|"delete", path, coll, data, ifVersion}] — 전부 되거나 하나도 안 된다 */
+function write_(ops, who) {
+  if (!ops.length) fail_("bad-request");
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var all = readAll_(), touched = {}, now = new Date().toISOString(), added = [];
+    ops.forEach(function (o) {
+      var path = o.path;
+      if (o.op === "add") {
+        if (!o.coll) fail_("bad-request");
+        path = o.coll + "/" + (o.id || Utilities.getUuid().replace(/-/g, "").slice(0, 16));
+        if (all[path]) fail_("already-exists", path);
+        added.push(path);
+      }
+      if (!path || path.split("/").length !== 2) fail_("bad-path", String(path));
+      var cur = all[path];
+      if (o.ifVersion !== undefined && o.ifVersion !== null && (cur ? cur.version : 0) !== Number(o.ifVersion))
+        fail_("conflict", path + " 는 지금 version " + (cur ? cur.version : 0));
+      var next;
+      if (o.op === "delete") next = null;
+      else if (o.op === "set" || o.op === "add") next = clean_(o.data || {});
+      else if (o.op === "update") { if (!cur) fail_("not-found", path); next = merge_(cur.data, o.data || {}); }
+      else fail_("bad-op", String(o.op));
+      all[path] = next === null ? (cur ? { row: cur.row, gone: true } : undefined) :
+        { row: cur ? cur.row : 0, version: (cur && !cur.gone ? cur.version : 0) + 1, updatedAt: now, updatedBy: who, data: next };
+      if (all[path] === undefined) delete all[path];
+      touched[path] = true;
+    });
+    var sh = sheet_(DOCS), dels = [];
+    for (var p in touched) {
+      var d = all[p];
+      if (!d) continue;
+      if (d.gone) { dels.push(d.row); continue; }
+      var s = JSON.stringify(d.data), cells = [p, d.version, d.updatedAt, d.updatedBy];
+      for (var i = 0; i < s.length; i += CHUNK) cells.push(s.slice(i, i + CHUNK));
+      if (cells.length === 4) cells.push("{}");
+      var row = d.row || sh.getLastRow() + 1;
+      var old = Math.max(5, sh.getLastColumn());
+      if (d.row && old > cells.length) sh.getRange(row, cells.length + 1, 1, old - cells.length).clearContent();
+      sh.getRange(row, 1, 1, cells.length).setValues([cells]);
+      d.row = row;
+    }
+    dels.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
+    var rev = rev_() + 1;
+    PropertiesService.getScriptProperties().setProperty("REV", String(rev));
+    log_(who, ops.map(function (o) { return o.op; }).join(","), Object.keys(touched).join(" "));
+    var res = {};
+    for (var q in touched) if (all[q] && !all[q].gone) res[q] = { version: all[q].version, updatedAt: all[q].updatedAt };
+    return { ok: true, rev: rev, docs: res, added: added };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function isObj_(v) { return v && typeof v === "object" && !Array.isArray(v); }
+
+function merge_(a, b) {
+  var out = isObj_(a) ? JSON.parse(JSON.stringify(a)) : {};
+  for (var k in b) {
+    var v = b[k];
+    if (isObj_(v) && v.__delete__ === true) delete out[k];
+    else if (isObj_(v) && isObj_(out[k])) out[k] = merge_(out[k], v);
+    else out[k] = clean_(v);
+  }
+  return out;
+}
+
+function clean_(v) {
+  if (Array.isArray(v)) return v.map(clean_);
+  if (isObj_(v)) { var o = {}; for (var k in v) if (!(isObj_(v[k]) && v[k].__delete__ === true)) o[k] = clean_(v[k]); return o; }
+  return v;
+}
+
+function log_(who, what, path) {
+  try { sheet_(LOG).appendRow([new Date(), who, what, String(path).slice(0, 500)]); } catch (e) { }
+}

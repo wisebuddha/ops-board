@@ -1,0 +1,5 @@
+private/
+.clasp.json
+backend/.clasp.json
+*.bak
+node_modules/
