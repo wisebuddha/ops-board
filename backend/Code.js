@@ -8,13 +8,16 @@
  *
  * 문서 모양은 Claude 판 저장소와 같다: path = "모음/id", data = JSON 객체, version = 고칠 때마다 +1.
  * update 는 객체끼리 깊게 합치고(배열 · 값은 통째로 바꿈), {"__delete__":true} 는 그 칸을 지운다.
+ *
+ * op:"ob" — 연동 준비 페이지 뒷단의 list 를 대신 불러 준다(30초 캐시). 연동 준비 쪽 내부 키(ADMIN_KEY)는
+ * 이 프로젝트의 스크립트 속성에만 둔다(코드 · 공개 저장소 · 운영 보드 시트에 없음). 설치는 obSetup 위 설명.
  */
 
 // 화면 쪽 구글 로그인용 클라이언트 ID (구글 클라우드 콘솔에서 만든 것). 비밀 아님
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-07.1";
+var VERSION = "2026-12-10.1";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -59,6 +62,7 @@ function doPost(e) {
     switch (req.op) {
       case "list": return json_(list_(req.rev));
       case "write": return json_(write_(req.ops || [], who));
+      case "ob": return json_(ob_(req.fresh === true));
       default: return json_({ ok: false, code: "bad-op" });
     }
   } catch (err) {
@@ -237,6 +241,51 @@ function clean_(v) {
   if (Array.isArray(v)) return v.map(clean_);
   if (isObj_(v)) { var o = {}; for (var k in v) if (!(isObj_(v[k]) && v[k].__delete__ === true)) o[k] = clean_(v[k]); return o; }
   return v;
+}
+
+/* ---------- 연동 준비 페이지 잇기 (1단계: 보기만) ----------
+ * 스크립트 속성(편집기 → 프로젝트 설정 → 스크립트 속성):
+ *   OB_URL   연동 준비 뒷단 웹앱 주소(…/exec)
+ *   OB_SITE  연동 준비 화면 주소(끝이 /). 고객사 링크 = OB_SITE + "#t=" + 토큰, 내부 화면 = OB_SITE + "admin.html"
+ *   OB_SITE_PLAIN  (선택) 회사 이름을 쓰지 않는 고객사용 화면 주소(끝이 /)
+ *   OB_SHEET 연동 준비 시트 id → 편집기에서 obSetup 을 한 번 돌리면 그 시트 「설정」 탭 ADMIN_KEY 를 OB_KEY 로 옮긴다
+ *            (키를 사람이 복사하지 않게). 키를 바꾸면 obSetup 을 다시 돌린다.
+ * 연동 준비 뒷단 계약: 202611~/onboarding-prototype/backend/계약.md 1장(list) · 8장(phase3) · 12장(qa) · 13장(redo)
+ */
+var OB_TTL = 30;
+var OB_FIELDS = ["id", "name", "token", "updated", "total", "sent", "ok", "redo", "qa", "answered", "phase3"];
+
+function obSetup() {
+  var props = PropertiesService.getScriptProperties();
+  var sid = props.getProperty("OB_SHEET");
+  if (!sid) throw new Error("스크립트 속성 OB_SHEET(연동 준비 시트 id)를 먼저 넣어 주세요");
+  var sh = SpreadsheetApp.openById(sid).getSheetByName("설정");
+  if (!sh) throw new Error("연동 준비 시트에 「설정」 탭이 없습니다");
+  var rows = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 2).getValues(), key = "";
+  rows.forEach(function (r) { if (String(r[0]).trim() === "ADMIN_KEY") key = String(r[1]).trim(); });
+  if (!key) throw new Error("「설정」 탭에 ADMIN_KEY 가 없습니다");
+  props.setProperty("OB_KEY", key);
+  CacheService.getScriptCache().remove("ob");
+  var miss = ["OB_URL", "OB_SITE"].filter(function (k) { return !props.getProperty(k); });
+  return "OB_KEY 넣음" + (miss.length ? " — 아직 없는 속성: " + miss.join(", ") : " — 연결 준비 끝");
+}
+
+function ob_(fresh) {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty("OB_URL"), key = props.getProperty("OB_KEY"), site = props.getProperty("OB_SITE") || "";
+  if (!url || !key) return { ok: true, on: false };
+  var cache = CacheService.getScriptCache(), hit = fresh ? null : cache.get("ob");
+  var pack = hit ? JSON.parse(hit) : null;
+  if (!pack) {
+    var r = UrlFetchApp.fetch(url, { method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify({ op: "list", k: key }), muteHttpExceptions: true, followRedirects: true });
+    var j;
+    try { j = JSON.parse(r.getContentText()); } catch (e) { fail_("ob-unreachable", "연동 준비 뒷단 응답을 읽지 못했습니다(" + r.getResponseCode() + ")"); }
+    if (!j || j.code !== 200 || !Array.isArray(j.body)) fail_("ob-" + (j && j.code || "error"), j && j.body && j.body.error ? String(j.body.error) : "연동 준비 뒷단이 거절했습니다");
+    pack = { at: new Date().toISOString(), rows: j.body.map(function (x) { var o = {}; OB_FIELDS.forEach(function (k) { if (x[k] !== undefined) o[k] = x[k]; }); return o; }) };
+    var s = JSON.stringify(pack);
+    if (s.length < 95000) cache.put("ob", s, OB_TTL);
+  }
+  return { ok: true, on: true, at: pack.at, rows: pack.rows, site: site, sitePlain: props.getProperty("OB_SITE_PLAIN") || "", admin: site ? site + "admin.html" : "" };
 }
 
 function log_(who, what, path) {

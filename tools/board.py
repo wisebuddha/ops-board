@@ -7,6 +7,7 @@
   python tools/board.py get   customers/hana
   python tools/board.py write ops.json         # [{"op":"update","path":"tasks/x","ifVersion":2,"data":{...}}, ...] 전부 되거나 하나도 안 됨
   python tools/board.py import <폴더>          # dump 형식 폴더를 통째로 set (처음 옮길 때만)
+  python tools/board.py ob                     # 연동 준비 페이지 고객사 목록(id · 이름 · 숫자). 토큰은 찍지 않는다
 """
 import json
 import pathlib
@@ -85,6 +86,17 @@ def import_(folder):
     print("합계", len(ops))
 
 
+def ob():
+    j = call({"op": "ob", "fresh": True})
+    if not j.get("on"):
+        raise SystemExit("뒷단이 아직 연동 준비와 이어지지 않았습니다(스크립트 속성 OB_URL · OB_KEY)")
+    print("기준", j.get("at"), "·", len(j["rows"]), "곳")
+    for r in j["rows"]:
+        print("%s  %-24s 받음 %s/%s · 확인 대기 %s · 다시 요청 %s · 질문 %s(%s개) · 3단계 %s" % (
+            r.get("id"), r.get("name"), (r.get("sent") or 0) + (r.get("ok") or 0), r.get("total"), r.get("sent"), r.get("redo"),
+            r.get("qa"), r.get("answered"), "열림" if r.get("phase3") else "닫힘"))
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a:
@@ -100,5 +112,7 @@ if __name__ == "__main__":
         write(a[1])
     elif cmd == "import":
         import_(a[1])
+    elif cmd == "ob":
+        ob()
     else:
         raise SystemExit(__doc__)

@@ -4,7 +4,7 @@
 
 --go 없으면 검사 결과와 넣을 내용 요약만 보여 준다(판에 안 씀).
 - 담당 고객사(customers/<id>.stage 가 1·2·3)만 받는다. 담당 아님 고객사 건은 건너뛰고 알려 준다.
-- 판에서 용석님이 정하는 칸(stage · mine · mineAt)은 안에 있어도 빼고 넣는다 — 판에서 누른 값이 정본.
+- 판에서 용석님이 정하는 칸(stage · ob · mine · mineAt)은 안에 있어도 빼고 넣는다 — 판에서 누른 값이 정본.
 - 기준 dump 이후 판에서 version 이 바뀐 문서(용석님이 고친 것)는 통째로 건너뛰고 알려 준다.
 - lines 단계 이름 · 순서가 바뀌면 거절. owner · status · 상태코드 값 검사.
 """
@@ -19,7 +19,7 @@ import board  # noqa: E402
 
 OWNERS = {"나", "고객", "대표님", "FDE", "툴콜", "플랫폼", "아톡", "고객성공팀"}
 CODES = {"d", "n", "w", "b", "t", "x"}
-BOARD_ONLY = {"customers": {"stage"}, "tasks": {"mine", "mineAt"}}  # 판에서만 바꾸는 칸
+BOARD_ONLY = {"customers": {"stage", "ob"}, "tasks": {"mine", "mineAt"}}  # 판에서만 바꾸는 칸
 NOW = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 
 args = [a for a in sys.argv[1:] if a != "--go"]

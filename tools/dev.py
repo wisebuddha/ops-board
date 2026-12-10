@@ -1,8 +1,10 @@
 """이 PC 에서 운영 보드 시험: 화면 + 가짜 뒷단(Code.js 와 같은 규칙)을 http://localhost:4190 에 띄운다.
 
   python tools/dev.py <데이터 폴더>    # customers.json · tasks.json · meta.json (dump 형식). 쓰기는 메모리에만
+
+op "ob"(연동 준비 list 대리)는 가짜 숫자를 낸다: 고객사 문서에 ob.id 가 있는 곳마다 id 로 정한 숫자 한 줄 + 짝 없는 줄 하나.
 """
-import copy, http.server, json, pathlib, sys, uuid
+import copy, hashlib, http.server, json, os, pathlib, sys, uuid
 from datetime import datetime, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -39,6 +41,18 @@ def write(ops):
     DOCS.clear(); DOCS.update(new); REV[0] += 1
     return {"ok": True, "rev": REV[0], "added": added, "docs": {p: {"version": DOCS[p]["version"], "updatedAt": DOCS[p]["updatedAt"]} for o in ops for p in [o.get("path")] + added if p in DOCS}}
 
+def ob_list():
+    rows = []
+    ids = [d["data"]["ob"]["id"] for p, d in DOCS.items() if p.startswith("customers/") and isobj(d["data"].get("ob")) and d["data"]["ob"].get("id")]
+    for n, i in enumerate(ids + ["fa11e0000000"]):
+        h = hashlib.sha256(i.encode()).digest()
+        total = 6 + h[0] % 14; ok = h[1] % (total // 2 + 1); sent = h[2] % 4; redo = h[3] % 3
+        rows.append({"id": i, "name": "가짜 연동 준비 %d" % (n + 1), "token": h.hex()[:24], "updated": "2026-12-10 1%d:0%d" % (n % 10, n % 6),
+                     "total": total, "sent": sent, "ok": ok, "redo": redo, "qa": "sent" if h[4] % 2 else "todo",
+                     "answered": h[5] % 60, "phase3": bool(h[6] % 2)})
+    site = "https://ob.example.invalid/"
+    return {"ok": True, "on": True, "at": datetime.now(timezone.utc).isoformat(), "rows": rows, "site": site, "sitePlain": "https://plain.example.invalid/", "admin": site + "admin.html"}
+
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=str(ROOT), **k)
     def log_message(self, *a): pass
@@ -54,9 +68,11 @@ class H(http.server.SimpleHTTPRequestHandler):
         elif req["op"] == "list":
             res = {"ok": True, "rev": REV[0], "same": True} if req.get("rev") == REV[0] else {"ok": True, "rev": REV[0], "docs": DOCS}
         elif req["op"] == "write": res = write(req["ops"])
+        elif req["op"] == "ob": res = ob_list()
         else: res = {"ok": False, "code": "bad-op"}
         b = json.dumps(res, ensure_ascii=False).encode("utf-8")
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
 
-print("http://localhost:4190", len(DOCS), "docs", flush=True)
-http.server.ThreadingHTTPServer(("127.0.0.1", 4190), H).serve_forever()
+PORT = int(os.environ.get("OPS_DEV_PORT", "4190"))  # 4190 이 이미 쓰이면 다른 번호로
+print("http://localhost:%d" % PORT, len(DOCS), "docs", flush=True)
+http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

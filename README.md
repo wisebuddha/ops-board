@@ -11,16 +11,17 @@
 
 - **내 할 일**(맨 위): 담당 고객사에서 공이 「나」인 열린 일, 마감 순. 줄마다 「내 일 맞음 / 아님 / 모르겠음」을 한 번 눌러 확정한다. 확정 전에는 「확인 필요」. 「아님」은 맨 아래 접힌 칸으로 빠지고, 공이 남이어도 「맞음」을 누르면 내 할 일에 들어온다.
 - **고객사 단계**: 세 칸 — 1 제로톡 이관 및 데이터 검토 · 2 데이터 검토 이후 대기 · 3 계약 후 질문지 생성. 카드에 다음 할 일 · 고객 약속일 · 막힌 것. 카드 오른쪽 위에서 단계를 바꾸고, 카드를 누르면 상세판.
+- **연동 준비**(12/10~, 보기만): 연동 준비 페이지 숫자를 운영 보드 뒷단이 대신 받아 온다(op `ob`, 30초 캐시, 저장 안 함). 고객사 문서 `ob.id`(연동 준비 고객사 id)로 짝짓는다. 카드에 한 줄(받음 · 확인 대기 · 다시 요청 · 질문 답), 상세판에 「연동 준비」 칸(숫자 · 계약 후 계정 · 연동 준비 화면 열기 · 고객사 링크 복사 · 짝 잇기/끊기), 내 할 일 맨 위에 계산 줄(「고객이 보낸 것 확인 N건」 · 「다시 요청 N건 기다림」). 연동 준비 주소 · 내부 키는 뒷단 스크립트 속성에만 있다(`backend/Code.js` 의 `obSetup` 위 설명).
 - **담당 아님 고객사**: 맨 아래 접힘. 지우지 않고 숨겨 둔 곳. 여기서 「담당으로」 단계를 고르면 위로 올라온다.
 
 ## 데이터 모양
 
-- `customers/<id>`: name · ord · **stage**(1·2·3 = 담당, 없으면 담당 아님) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk
+- `customers/<id>`: name · ord · **stage**(1·2·3 = 담당, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk
 - `tasks/<id>`: cust · title · owner · due · pr · status · doneAt · note · created · **mine**(y 맞음 · n 아님 · u 모르겠음, 없으면 확인 필요) · mineAt
 - `meta/info.asOf`, `meta/playbook`(단계별 체크리스트)
 - 쓰기: `python tools/board.py write ops.json` — ifVersion 필수, update 는 깊은 합치기(배열은 통째로 바뀜).
 
-**판에서 용석님이 누른 값이 정본이다.** `stage` · `mine` · `mineAt` 은 최신화가 절대 쓰지 않는다(`apply_refresh.py` 가 빼 버림). 그밖의 칸도 기준 dump 뒤 판에서 고친 문서는 통째로 건너뛴다.
+**판에서 용석님이 누른 값이 정본이다.** `stage` · `ob` · `mine` · `mineAt` 은 최신화가 절대 쓰지 않는다(`apply_refresh.py` 가 빼 버림). 그밖의 칸도 기준 dump 뒤 판에서 고친 문서는 통째로 건너뛴다.
 
 ## 「최신화해줘」 한 마디로 도는 순서
 

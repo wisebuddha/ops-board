@@ -89,6 +89,8 @@
   };
 
   window.claude = { use: function (what) { return what === "db" ? dbReady : Promise.reject(err("unsupported")); } };
+  // 연동 준비 페이지 숫자(뒷단이 연동 준비 list 를 대신 불러 30초 캐시). 로그인해야 받는다. fresh=true 면 캐시를 건너뛴다
+  window.opsOb = function (fresh) { return call({ op: "ob", fresh: fresh === true }); };
 
   function start() {
     hideGate();
