@@ -271,7 +271,7 @@ ul.plain{margin:0;padding-left:18px}ul.plain li{margin:3px 0}
   <details class="more"><summary>할 일 더하기</summary>
    <form class="addf" id="addForm" autocomplete="off">
     <select name="cust" aria-label="고객사"></select>
-    <input name="title" placeholder="새 할 일 (예: 수완님께 이관 마감일 확인)" aria-label="할 일" required>
+    <input name="title" placeholder="새 할 일 (예: 툴콜팀에 이관 마감일 확인)" aria-label="할 일" required>
     <select name="owner" aria-label="공 쥔 쪽"><option>나</option><option>고객</option><option>대표님</option><option>FDE</option><option>툴콜</option><option>플랫폼</option><option>아톡</option><option>고객성공팀</option></select>
     <input name="due" type="date" aria-label="마감일">
     <label><input type="checkbox" name="pr"> 고객 약속</label>
@@ -563,7 +563,7 @@ function renderCust(id){
   <div class="box"><h3>특이사항</h3>${notes.length?`<ul class="plain">${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:`<p class="empty">없습니다.</p>`}</div>
   <div class="box"><h3>결정 이력</h3>${dec.length?`<ul class="plain">${dec.map(d=>`<li><b>${esc(d.d)}</b> ${esc(d.t)}</li>`).join("")}</ul>`:`<p class="empty">없습니다.</p>`}</div>
  </div>
- <div class="sec box"><h3>메모</h3><form class="memo" id="memoForm" data-cid="${esc(id)}"><input name="m" placeholder="통화 · 카톡 뒤에 한 줄 (예: 12/10 서준석 이사 통화 — 데모 워크스페이스 공유)" aria-label="메모" required><button class="btn" type="submit">남기기</button></form><div class="log">${log.slice().reverse().map(l=>`<div><time>${esc(l.at)}</time>${esc(l.m)}</div>`).join("")}</div>
+ <div class="sec box"><h3>메모</h3><form class="memo" id="memoForm" data-cid="${esc(id)}"><input name="m" placeholder="통화 · 카톡 뒤에 한 줄 (예: 12/10 고객 통화 — 데모 워크스페이스 공유함)" aria-label="메모" required><button class="btn" type="submit">남기기</button></form><div class="log">${log.slice().reverse().map(l=>`<div><time>${esc(l.at)}</time>${esc(l.m)}</div>`).join("")}</div>
  ${Array.isArray(c.links)&&c.links.length?`<p class="src" style="margin-top:12px">${c.links.map(l=>/^https:\/\//.test(l.u||"")?`<a href="${esc(l.u)}">${esc(l.l)}</a>`:esc(l.l)).join(" · ")}</p>`:""}</div>`;
 }
 
