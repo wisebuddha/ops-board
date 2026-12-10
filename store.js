@@ -111,7 +111,7 @@
       gateEl.id = "gate";
       gateEl.innerHTML = '<div class="gbox"><h1>운영 보드</h1><p class="gsub">회사 구글 계정으로 로그인하면 열립니다.</p><div id="gbtn"></div><p class="gmsg" id="gmsg" aria-live="polite"></p></div>';
       var st = document.createElement("style");
-      st.textContent = "#gate{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#F4F6F8;font-family:'Noto Sans KR',system-ui,sans-serif}#gate .gbox{background:#fff;border:1px solid #E2E6EA;border-radius:14px;padding:36px 32px;max-width:360px;width:calc(100% - 40px);text-align:center}#gate h1{margin:0 0 6px;font-size:22px}#gate .gsub{margin:0 0 22px;color:#5B6470;font-size:14px}#gate #gbtn{display:flex;justify-content:center;min-height:44px}#gate .gmsg{margin:16px 0 0;font-size:13px;color:#B42318;min-height:1em}";
+      st.textContent = "#gate{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#EEF5FF;font-family:'Pretendard Variable',Pretendard,'Noto Sans KR',system-ui,sans-serif}#gate .gbox{background:#fff;border:1px solid #E2E6EA;border-radius:14px;padding:36px 32px;max-width:360px;width:calc(100% - 40px);text-align:center}#gate h1{margin:0 0 6px;font-size:22px;color:#0F80FC}#gate .gsub{margin:0 0 22px;color:#5B6470;font-size:14px}#gate #gbtn{display:flex;justify-content:center;min-height:44px}#gate .gmsg{margin:16px 0 0;font-size:13px;color:#B42318;min-height:1em}";
       document.head.appendChild(st);
       document.body.appendChild(gateEl);
     }
@@ -154,8 +154,7 @@
     if (!t || !top || document.getElementById("who")) return;
     var w = document.createElement("span");
     w.id = "who";
-    w.style.cssText = "margin-left:auto;font-size:13px;color:rgba(255,255,255,.75);display:flex;gap:8px;align-items:center";
-    w.innerHTML = '<span></span><button type="button" style="font:inherit;border:1px solid #D0D5DD;background:transparent;color:inherit;border-color:rgba(255,255,255,.4);border-radius:8px;padding:3px 10px;cursor:pointer">로그아웃</button>';
+    w.innerHTML = '<span></span><button type="button">로그아웃</button>'; // 모양은 index.html 의 #who
     w.firstChild.textContent = t.email;
     w.lastChild.onclick = function () { localStorage.removeItem(TK); try { google.accounts.id.disableAutoSelect(); } catch (e) { } location.reload(); };
     top.appendChild(w);
