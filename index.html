@@ -138,6 +138,24 @@ details.more[open]>summary::before{content:"▾ "}
 .obact a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .obact select{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg);font-size:14px;min-height:36px;max-width:100%}
 .trow.ob{grid-template-columns:22px minmax(0,1fr) auto}
+.obmk{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:2px 0 12px;display:grid;gap:12px;background:var(--bg)}
+.obmk h4{margin:0;font-size:15px}
+.obfl{display:grid;gap:4px;font-size:13px;color:var(--sub);font-weight:600}
+.obfl input{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;font-weight:400;background:var(--bg);color:var(--ink);min-height:36px;max-width:100%}
+.obfl small{color:var(--mute);font-size:12px;font-weight:400}
+.obrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.obck{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--ink);font-weight:400;font-size:14px}
+.obck label,.obck1{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.obck1{font-size:14px;color:var(--ink)}
+.obmk details>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--sub)}
+.obpg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.obpg>span{font-size:12px;color:var(--mute);width:100%}
+.obmk .chip.on{background:var(--sky);color:var(--blue);border-color:var(--blue);font-weight:600}
+.obmk .btn:disabled{opacity:.45;cursor:default}
+.obdup,.obmsg{border-radius:8px;background:var(--amb-bg);color:var(--amb);padding:8px 10px;font-size:13px;margin:0}
+.obdup .obact{margin-top:6px;color:var(--ink)}
+.obdone{border-radius:8px;background:var(--grn-bg);color:var(--grn);padding:8px 10px;font-size:13px;margin:0 0 10px}
+.obdone b{color:var(--ink)}.obdone .warn{color:var(--amb)}
 .trow.ob .obi{width:18px;height:18px;margin-top:2px;border-radius:5px;background:var(--sky);color:var(--blue);display:grid;place-items:center;font-size:11px;font-weight:800}
 .lempty{font-size:13px;color:var(--sub);padding:18px 8px;text-align:center;border:1.5px dashed var(--sky2);border-radius:10px;margin-top:8px}
 
@@ -328,7 +346,9 @@ const HOL={"2026-12-25":"성탄절","2027-01-01":"신정","2027-03-01":"삼일�
 let db=null,custs={},tasks={},filt="all",view="board",ready={c:false,t:false,p:false};
 let sel=null,calYM=null,custYM={},calF={told:true,int:true,task:true,all:false},calCust="";
 /* 연동 준비 페이지: 뒷단 op "ob" 가 연동 준비 list 를 대신 받아 온다(저장 안 함). 고객사 문서 ob.id 로 짝짓는다 */
-let OB=null,obErr="",obBusy=false;
+let OB=null,obErr="",obBusy=false,obAgain=false;
+/* 연동 준비 페이지 만들기 폼: 다시 그려도 적은 값이 남게 값은 obF 에 둔다 */
+let obMk="",obF=null,obPlats=null,obMkBusy=false;const obMade={};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -419,9 +439,9 @@ const obLink=id=>{const r=obRow(id);if(!r||!r.token)return"";const site=custs[id
 const obAt=()=>{const d=new Date(OB?.at||"");return isNaN(d)?"":`${md(iso(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const obAdmin=()=>/^https?:\/\//.test(OB?.admin||"")?OB.admin:"";
 async function loadOb(fresh){
- if(!window.opsOb||obBusy)return;obBusy=true;
+ if(!window.opsOb)return;if(obBusy){if(fresh)obAgain=true;return}obBusy=true;
  try{OB=await window.opsOb(fresh);obErr=""}catch(err){obErr=err?.message||err?.code||"오류"}
- obBusy=false;rerender();
+ obBusy=false;if(obAgain){obAgain=false;return loadOb(true)}rerender();
 }
 function oblineHTML(id){
  if(!obId(id)||!OB?.on)return"";
@@ -444,6 +464,55 @@ function obTodoHTML(){
  if(!l.length)return"";
  return `<div class="grp">연동 준비에서 · ${l.length} <span style="font-weight:500;color:var(--mute)">— 연동 준비 페이지 숫자로 계산한 줄(저장 안 함)</span></div>`+l.map(x=>`<div class="trow ob${x.k==="redo"?"":" need"}"><span class="obi" aria-hidden="true">연</span><div><div class="tt">${esc(x.t)}</div><div class="tmeta"><button type="button" class="cchip" data-go="${esc(x.id)}">${esc(cname(x.id))}</button>${x.k==="redo"?`<span class="bdg ow">공: 고객</span>`:`<span class="bdg chk">확인 대기</span>`}</div></div><div class="tside">${ad?`<a class="btn ghost" href="${esc(ad)}" target="_blank" rel="noopener">연동 준비에서 보기 ↗</a>`:""}</div></div>`).join("");
 }
+/* 같은 고객사인지: 괄호 안 · 주식회사 · 빈칸 · 가운뎃점을 빼고 비교(뒷단 obName_ 과 같음) */
+const obNm=s=>String(s||"").replace(/\([^)]*\)|（[^）]*）/g,"").replace(/주식회사|㈜/g,"").replace(/[\s·.,_\-]/g,"").toLowerCase();
+const obDup=name=>obNm(name)?(OB?.rows||[]).filter(r=>obNm(r.name)===obNm(name)):[];
+const OB_SVC=[["zt","제로톡 이관 · 연동"],["phone","전화 (IVR · 콜백)"],["ai","AI 상담"]];
+const OB_LOGIN=/^[a-z0-9][a-z0-9._-]{1,39}$/;
+function obFormInit(id){
+ const c=custs[id]||{},nm=String(c.name||"").replace(/\s*[(（][^)）]*[)）]\s*/g," ").trim()||String(c.name||id);
+ const op=(Array.isArray(c.sched)?c.sched:[]).filter(x=>x&&/오픈/.test(x.w||"")).map(x=>x.toldDate||x.intDate||"").filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=TODAY).sort()[0];
+ const u=nm.toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,40),sv=c.svc&&typeof c.svc==="object"?c.svc:{};
+ return {name:nm,open:op||iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+28)),u:u.length>=2?u:"",p:"",plain:!!c.noname,svc:Object.fromEntries(OB_SVC.map(([k])=>[k,!!sv[k]])),sel:[],po:false,msg:""};
+}
+/* 연동할 곳 목록은 연동 준비 화면이 쓰는 data.js 의 PLATFORMS 를 글자로 받아 읽는다(실행하지 않음) */
+async function loadObPlats(){
+ if(Array.isArray(obPlats))return;
+ const site=OB?.site||"";if(!/^https?:\/\/[^#\s]+\/$/.test(site)){obPlats="err";return}
+ try{const r=await fetch(site+"data.js",{cache:"no-cache"});if(!r.ok)throw 0;const t=await r.text(),a=t.indexOf("window.PLATFORMS"),b=t.indexOf("];",a),out=[];
+  if(a<0||b<0)throw 0;
+  for(const m of t.slice(a,b).matchAll(/\{\s*id:\s*"([a-z0-9-]+)",\s*name:\s*"([^"]+)",\s*group:\s*"([^"]+)"([^}]*)\}/g))if(!/hide:\s*1/.test(m[4]))out.push({id:m[1],name:m[2],group:m[3]});
+  obPlats=out.length?out:"err"}catch(err){obPlats="err"}
+}
+function obDupHTML(){
+ const l=obDup(obF?.name);if(!l.length)return"";
+ const used=new Map(custIds().map(c=>[obId(c),c]).filter(x=>x[0]));
+ return `<div class="obdup">연동 준비에 같은 이름이 이미 있습니다. 새로 만들지 말고 이어 주세요.${l.map(r=>{const o=used.get(r.id);return `<div class="obact"><b>${esc(r.name)}</b><span class="src">받음 ${obGot(r)}/${+r.total||0}</span>${o?`<span class="src">이미 ${esc(cname(o))}와 이어져 있음</span>`:`<button type="button" class="btn ghost" data-oblinkto="${esc(r.id)}">이 페이지와 잇기</button>`}</div>`}).join("")}</div>`;
+}
+function obMkHTML(id){
+ const f=obF;let plats;
+ if(!obPlats)plats=`<p class="src">곳 목록을 연동 준비 화면에서 불러오는 중…</p>`;
+ else if(obPlats==="err")plats=`<p class="src">곳 목록을 불러오지 못했습니다. 연동할 곳은 만든 뒤 연동 준비 화면에서 골라 주세요.</p>`;
+ else{const g={};for(const x of obPlats)(g[x.group]=g[x.group]||[]).push(x);plats=Object.entries(g).map(([k,l])=>`<div class="obpg"><span>${esc(k)}</span>${l.map(x=>`<button type="button" class="chip${f.sel.includes(x.id)?" on":""}" aria-pressed="${f.sel.includes(x.id)}" data-obplat="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div>`).join("")}
+ return `<div class="obmk" id="obMk">
+ <h4>연동 준비 페이지 만들기</h4>
+ <label class="obfl">연동 준비에 쓸 이름<input id="obFname" maxlength="80" value="${esc(f.name)}" autocomplete="off"></label>
+ <div id="obFdup">${obDupHTML()}</div>
+ <div class="obfl"><span>서비스</span><div class="obck">${OB_SVC.map(([k,l])=>`<label><input type="checkbox" data-obsvc="${k}"${f.svc[k]?" checked":""}> ${esc(l)}</label>`).join("")}</div><small>고른 것은 켜고 나머지는 끕니다. 하나도 안 고르면 고객사가 첫 화면에서 고릅니다.</small></div>
+ <div class="obrow"><label class="obfl">고객사 로그인 아이디<input id="obFu" maxlength="40" value="${esc(f.u)}" placeholder="영문 소문자 · 숫자 (예: brandkr)" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+ <label class="obfl">비밀번호<input id="obFp" maxlength="60" value="${esc(f.p)}" placeholder="비우면 아이디와 같게" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+ <label class="obfl">오픈 예정일<input id="obFopen" type="date" value="${esc(f.open)}"></label></div>
+ <label class="obck1"><input type="checkbox" id="obFplain"${f.plain?" checked":""}> 우리 회사 이름을 쓰지 않는 고객사 (고객사 링크가 이름 없는 주소로 나감)</label>
+ <details id="obFplats"${f.po?" open":""}><summary>연동할 곳 고르기 · ${f.sel.length}곳</summary>${plats}</details>
+ <p class="src" style="margin:0">카드 고르기 · 브랜드 · 보내 주실 날은 만든 뒤 「연동 준비 화면 열기」에서 이어서 합니다.</p>
+ ${f.msg?`<p class="obmsg" role="alert">${esc(f.msg)}</p>`:""}
+ <div class="obact"><button type="button" class="btn" data-obmkgo="${esc(id)}"${obDup(f.name).length||obMkBusy?" disabled":""}>${obMkBusy?"만드는 중…":"만들기"}</button><button type="button" class="chip" data-obmkx${obMkBusy?" disabled":""}>닫기</button></div>
+</div>`;
+}
+function obDoneHTML(id){
+ const m=obMade[id];if(!m)return"";
+ return `<p class="obdone" role="status">연동 준비 페이지를 만들고 이었습니다. 고객사 로그인 아이디 <b>${esc(m.loginId)}</b> · 비밀번호 <b>${m.pwSame?"아이디와 같음":"적으신 대로"}</b>. 고객사 링크와 아이디 · 비밀번호는 따로 보내 주세요. 카드 고르기는 「연동 준비 화면 열기」에서 이어서 합니다.${m.warn?` <span class="warn">${esc(m.warn)}</span>`:""}</p>`;
+}
 function obBoxHTML(id){
  const c=custs[id],ad=obAdmin();
  if(!OB&&!obErr)return `<div class="sec box"><h3>연동 준비</h3><p class="empty">연동 준비 숫자를 불러오는 중…</p></div>`;
@@ -451,9 +520,10 @@ function obBoxHTML(id){
  if(!OB.on)return `<div class="sec box"><h3>연동 준비</h3><p class="empty">운영 보드 뒷단이 아직 연동 준비 페이지와 이어지지 않았습니다(스크립트 속성 OB_URL · OB_KEY).</p></div>`;
  const r=obRow(id),used=new Set(custIds().map(obId).filter(Boolean));
  const pick=`<select id="obPick" aria-label="연동 준비 고객사 고르기"><option value="">연동 준비 고객사 고르기…</option>${(OB.rows||[]).filter(x=>!used.has(x.id)||x.id===obId(id)).map(x=>`<option value="${esc(x.id)}"${x.id===obId(id)?" selected":""}>${esc(x.name)} · ${obGot(x)}/${+x.total||0}</option>`).join("")}</select><button type="button" class="btn ghost" data-oblink="${esc(id)}">${obId(id)?"짝 바꾸기":"잇기"}</button>${obId(id)?`<button type="button" class="chip" data-obunlink="${esc(id)}">짝 끊기</button>`:""}`;
- if(!r)return `<div class="sec box"><h3>연동 준비</h3><p class="empty" style="padding-left:0">${obId(id)?"짝지은 id 를 연동 준비 목록에서 찾지 못했습니다. 다시 골라 주세요.":"아직 연동 준비 페이지의 고객사와 잇지 않았습니다."}</p><div class="obact">${pick}${ad?`<a class="src" href="${esc(ad)}" target="_blank" rel="noopener">연동 준비 화면 열기 ↗</a>`:""}</div></div>`;
+ if(!r)return `<div class="sec box"><h3>연동 준비</h3><p class="empty" style="padding-left:0">${obId(id)?"짝지은 id 를 연동 준비 목록에서 찾지 못했습니다. 다시 골라 주세요.":"아직 연동 준비 페이지와 잇지 않았습니다. 새로 만들거나, 연동 준비에 이미 있으면 골라 이어 주세요."}</p>${obId(id)?"":obMk===id&&obF?obMkHTML(id):`<div class="obact" style="margin-bottom:10px"><button type="button" class="btn" data-obmk="${esc(id)}">연동 준비 페이지 만들기</button></div>`}<div class="obact">${pick}${ad?`<a class="src" href="${esc(ad)}" target="_blank" rel="noopener">연동 준비 화면 열기 ↗</a>`:""}</div></div>`;
  const lk=obLink(id);
  return `<div class="sec box"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>연동 준비</h3><span class="src">연동 준비 이름: ${esc(r.name)} · 마지막 변경 ${esc(r.updated||"")}</span></div>
+ ${obDoneHTML(id)}
  <div class="obgrid">
   <div class="obn"><b>${obGot(r)}/${+r.total||0}</b><span>받음 / 전체 카드</span></div>
   <div class="obn ok"><b>${+r.ok||0}</b><span>확인됨</span></div>
@@ -651,7 +721,10 @@ function route(){
  else if(h==="cal"){view="cal";show("cal");$("#pick").value="";renderCal()}
  else{view="board";show("board");$("#pick").value="";renderBoard()}
 }
-function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");if(view==="board")renderBoard();else if(view==="cal")renderCal();else{renderCust(view);fillPickers();$("#pick").value=view}}
+function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");if(view==="board")renderBoard();else if(view==="cal")renderCal();else{
+ const a=document.activeElement,fid=a&&a.id&&a.id.startsWith("obF")?a.id:"",ss=fid?a.selectionStart:null;   // 만들기 폼에 적는 중이면 다시 그린 뒤 그 칸으로
+ renderCust(view);fillPickers();$("#pick").value=view;
+ if(fid){const n=document.getElementById(fid);if(n){n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(err){}}}}}
 
 document.addEventListener("click",async e=>{
  if(e.target.closest("select,.mseg,input,summary"))return;
@@ -675,6 +748,22 @@ document.addEventListener("click",async e=>{
 /* 연동 준비: 새로 불러오기 · 고객사 링크 복사 · 짝 잇기/끊기(고객사 문서 ob.id) */
 document.addEventListener("click",async e=>{
  if(e.target.closest("[data-obfresh]")){loadOb(true);return}
+ /* 연동 준비 페이지 만들기: 폼 열기 · 닫기 · 곳 고르기 · 같은 이름 페이지와 잇기 · 만들기 */
+ const omk=e.target.closest("[data-obmk]");if(omk){obMk=omk.dataset.obmk;obF=obFormInit(obMk);renderCust(view);$("#obFname")?.focus();loadObPlats().then(()=>{if(obMk)rerender()});return}
+ if(e.target.closest("[data-obmkx]")){if(obMkBusy)return;obMk="";obF=null;renderCust(view);return}
+ const opl=e.target.closest("[data-obplat]");if(opl&&obF){const x=opl.dataset.obplat,k=obF.sel.indexOf(x);if(k<0)obF.sel.push(x);else obF.sel.splice(k,1);opl.classList.toggle("on",k<0);opl.setAttribute("aria-pressed",String(k<0));const sm=$("#obFplats>summary");if(sm)sm.textContent=`연동할 곳 고르기 · ${obF.sel.length}곳`;return}
+ const olt=e.target.closest("[data-oblinkto]");if(olt&&db){const id=view;olt.disabled=true;if(await saveCust(id,{ob:{id:olt.dataset.oblinkto}})){obMk="";obF=null}else olt.disabled=false;return}
+ const ogo=e.target.closest("[data-obmkgo]");if(ogo&&obF&&!obMkBusy&&window.opsObNew){
+  const id=ogo.dataset.obmkgo,f=obF,u=f.u.trim().toLowerCase(),pw=f.p.trim(),name=f.name.trim();
+  const bad=!obNm(name)?"연동 준비에 쓸 이름을 적어 주세요.":obDup(name).length?"연동 준비에 같은 이름이 이미 있습니다. 「이 페이지와 잇기」로 이어 주세요.":!OB_LOGIN.test(u)?"고객사 로그인 아이디는 영문 소문자 · 숫자로 2~40자로 적어 주세요 (예: brandkr).":
+   pw&&(pw.length<4||/\s/.test(pw))?"비밀번호는 빈칸 없이 4자 이상으로 적어 주세요.":!pw&&u.length<4?"비밀번호를 비우면 아이디와 같게 정하는데, 그러려면 아이디가 4자 이상이어야 합니다. 비밀번호를 따로 적어 주세요.":"";
+  if(bad){f.msg=bad;renderCust(view);return}
+  const anySvc=OB_SVC.some(([k])=>f.svc[k]),svc=anySvc?Object.fromEntries(OB_SVC.map(([k])=>[k,f.svc[k]?"on":"off"])):{};
+  obMkBusy=true;f.msg="";renderCust(view);
+  try{const j=await window.opsObNew("customers/"+id,{name,open:f.open,u,p:pw,plain:!!f.plain,svc,selected:f.sel});
+   obMade[id]={loginId:j.loginId||u,pwSame:!!j.pwSame,warn:j.warn||""};obMk="";obF=null;obMkBusy=false;await loadOb(true)}
+  catch(err){obMkBusy=false;if(obF)obF.msg=(err?.message&&err.message!==err.code?err.message:"만들지 못했습니다("+(err?.code||"오류")+")");if(err?.code==="ob-dup"||err?.code==="ob-linked")await loadOb(true)}
+  rerender();return}
  const cp=e.target.closest("[data-obcopy]");
  if(cp){const u=obLink(cp.dataset.obcopy);if(!u)return;try{await navigator.clipboard.writeText(u);status("고객사 링크를 복사했습니다.")}catch(err){window.prompt("고객사 링크 (복사해 주세요)",u)}setTimeout(()=>status(""),2500);return}
  const lk=e.target.closest("[data-oblink]");
@@ -695,6 +784,12 @@ document.addEventListener("change",async e=>{
  const cb=e.target.closest("input[data-tid]");if(!cb||!db)return;cb.disabled=true;
  try{await db.doc("tasks/"+cb.dataset.tid).update({status:cb.checked?"done":"open",doneAt:cb.checked?stamp():null})}catch(err){status("저장하지 못했습니다: "+(err?.code||"오류"),true);cb.checked=!cb.checked;cb.disabled=false}
 });
+/* 만들기 폼에 적은 값은 바로 obF 에(다시 그려도 남게). 이름을 바꾸면 같은 이름 검사도 바로 */
+document.addEventListener("input",e=>{const t=e.target;if(!obF||!t.id||!t.id.startsWith("obF"))return;
+ if(t.id==="obFname"){obF.name=t.value;const d=$("#obFdup");if(d)d.innerHTML=obDupHTML();const b=$("[data-obmkgo]");if(b)b.disabled=!!obDup(obF.name).length||obMkBusy}
+ else if(t.id==="obFu")obF.u=t.value;else if(t.id==="obFp")obF.p=t.value;else if(t.id==="obFopen")obF.open=t.value});
+document.addEventListener("change",e=>{const t=e.target;if(!obF)return;if(t.dataset&&t.dataset.obsvc)obF.svc[t.dataset.obsvc]=t.checked;else if(t.id==="obFplain")obF.plain=t.checked;else if(t.id==="obFopen")obF.open=t.value});
+document.addEventListener("toggle",e=>{if(e.target.id==="obFplats"&&obF)obF.po=e.target.open},true);
 document.addEventListener("submit",async e=>{
  e.preventDefault();if(!db){status("저장소에 연결되지 않아 저장할 수 없습니다.",true);return}
  const f=e.target;

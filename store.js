@@ -91,6 +91,8 @@
   window.claude = { use: function (what) { return what === "db" ? dbReady : Promise.reject(err("unsupported")); } };
   // 연동 준비 페이지 숫자(뒷단이 연동 준비 list 를 대신 불러 30초 캐시). 로그인해야 받는다. fresh=true 면 캐시를 건너뛴다
   window.opsOb = function (fresh) { return call({ op: "ob", fresh: fresh === true }); };
+  // 연동 준비 페이지를 새로 만들고 고객사 문서 ob.id 로 잇는다. 뒷단이 문서를 고쳤으니 목록을 다시 받는다
+  window.opsObNew = function (path, data) { return call({ op: "obnew", path: path, data: data }).then(function (j) { return refresh().then(function () { return j; }, function () { return j; }); }); };
 
   function start() {
     hideGate();

@@ -11,13 +11,15 @@
  *
  * op:"ob" — 연동 준비 페이지 뒷단의 list 를 대신 불러 준다(30초 캐시). 연동 준비 쪽 내부 키(ADMIN_KEY)는
  * 이 프로젝트의 스크립트 속성에만 둔다(코드 · 공개 저장소 · 운영 보드 시트에 없음). 설치는 obSetup 위 설명.
+ * op:"obnew" — 연동 준비 페이지를 새로 만들고(create + 로그인 걸기, 서비스 · 연동할 곳 · 이름 숨김은 put) 그 id 를
+ * 고객사 문서 ob.id 로 잇는다. 같은 이름이 연동 준비에 이미 있거나 이미 이어진 고객사면 만들지 않는다.
  */
 
 // 화면 쪽 구글 로그인용 클라이언트 ID (구글 클라우드 콘솔에서 만든 것). 비밀 아님
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-10.1";
+var VERSION = "2026-12-10.2";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -63,6 +65,7 @@ function doPost(e) {
       case "list": return json_(list_(req.rev));
       case "write": return json_(write_(req.ops || [], who));
       case "ob": return json_(ob_(req.fresh === true));
+      case "obnew": return json_(obNew_(req, who));
       default: return json_({ ok: false, code: "bad-op" });
     }
   } catch (err) {
@@ -277,15 +280,86 @@ function ob_(fresh) {
   var cache = CacheService.getScriptCache(), hit = fresh ? null : cache.get("ob");
   var pack = hit ? JSON.parse(hit) : null;
   if (!pack) {
-    var r = UrlFetchApp.fetch(url, { method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify({ op: "list", k: key }), muteHttpExceptions: true, followRedirects: true });
-    var j;
-    try { j = JSON.parse(r.getContentText()); } catch (e) { fail_("ob-unreachable", "연동 준비 뒷단 응답을 읽지 못했습니다(" + r.getResponseCode() + ")"); }
-    if (!j || j.code !== 200 || !Array.isArray(j.body)) fail_("ob-" + (j && j.code || "error"), j && j.body && j.body.error ? String(j.body.error) : "연동 준비 뒷단이 거절했습니다");
+    var j = obCall_({ op: "list" });
+    if (j.code !== 200 || !Array.isArray(j.body)) obFail_(j, "연동 준비 뒷단이 거절했습니다");
     pack = { at: new Date().toISOString(), rows: j.body.map(function (x) { var o = {}; OB_FIELDS.forEach(function (k) { if (x[k] !== undefined) o[k] = x[k]; }); return o; }) };
     var s = JSON.stringify(pack);
     if (s.length < 95000) cache.put("ob", s, OB_TTL);
   }
   return { ok: true, on: true, at: pack.at, rows: pack.rows, site: site, sitePlain: props.getProperty("OB_SITE_PLAIN") || "", admin: site ? site + "admin.html" : "" };
+}
+
+/* 연동 준비 뒷단 부르기: 응답 {code, body} 를 그대로 돌려준다(HTTP 는 늘 200). 키는 여기서만 붙인다 */
+function obCall_(payload) {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty("OB_URL"), key = props.getProperty("OB_KEY");
+  if (!url || !key) fail_("ob-off", "연동 준비 연결이 아직 안 됐습니다(스크립트 속성 OB_URL · OB_KEY)");
+  payload.k = key;
+  var r = UrlFetchApp.fetch(url, { method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify(payload), muteHttpExceptions: true, followRedirects: true });
+  var j;
+  try { j = JSON.parse(r.getContentText()); } catch (e) { j = null; }
+  if (!j || typeof j.code !== "number") fail_("ob-unreachable", "연동 준비 뒷단 응답을 읽지 못했습니다(" + r.getResponseCode() + ")");
+  return j;
+}
+function obFail_(j, msg) { fail_("ob-" + j.code, j.body && j.body.error ? String(j.body.error) : msg); }
+
+/* 같은 고객사인지 볼 때 쓰는 이름: 괄호 안 · 주식회사 · 빈칸 · 가운뎃점 등을 빼고 소문자로 */
+function obName_(s) { return String(s || "").replace(/\([^)]*\)|（[^）]*）/g, "").replace(/주식회사|㈜/g, "").replace(/[\s·.,_\-]/g, "").toLowerCase(); }
+
+var OB_LOGIN_RE = /^[a-z0-9][a-z0-9._-]{1,39}$/;   // 연동 준비 뒷단 cleanLogin_ 과 같은 규칙
+
+/* data = {name, open, u, p, plain, svc:{zt|phone|ai:"on"|"off"}, selected:[곳 id]} */
+function obNew_(req, who) {
+  var path = String(req.path || ""), d = isObj_(req.data) ? req.data : {};
+  if (!/^customers\/[A-Za-z0-9_-]{1,40}$/.test(path)) fail_("bad-path", path);
+  var name = String(d.name || "").trim().slice(0, 80);
+  if (!obName_(name)) fail_("bad-request", "연동 준비에 쓸 고객사 이름을 적어 주세요");
+  var u = String(d.u || "").trim().toLowerCase(), p = String(d.p || "").trim();
+  if (!OB_LOGIN_RE.test(u)) fail_("bad-request", "아이디는 영문 소문자 · 숫자로 2~40자로 적어 주세요 (예: brandkr)");
+  var pw = p || u;
+  if (pw.length < 4 || pw.length > 60 || /\s/.test(pw)) fail_("bad-request", p ? "비밀번호는 빈칸 없이 4~60자로 적어 주세요" : "비밀번호를 비우면 아이디와 같게 정하는데, 그러려면 아이디가 4자 이상이어야 합니다");
+  var open = /^\d{4}-\d{2}-\d{2}$/.test(String(d.open || "")) ? String(d.open) : "";
+  var svc = {}, rawSvc = isObj_(d.svc) ? d.svc : {};
+  ["zt", "phone", "ai"].forEach(function (k) { if (rawSvc[k] === "on" || rawSvc[k] === "off") svc[k] = rawSvc[k]; });
+  var sel = [];
+  (Array.isArray(d.selected) ? d.selected : []).forEach(function (x) { if (typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x) && sel.indexOf(x) < 0 && sel.length < 120) sel.push(x); });
+  var plain = d.plain === true;
+
+  // 같은 고객사를 두 번 만들지 않게: 잠근 채로 「이미 이었는지 · 같은 이름이 있는지」를 보고 만든다
+  var made, lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var cur = readAll_()[path];
+    if (!cur) fail_("not-found", path);
+    if (isObj_(cur.data.ob) && cur.data.ob.id) fail_("ob-linked", "이 고객사는 이미 연동 준비 페이지와 이어져 있습니다");
+    var lj = obCall_({ op: "list" });
+    if (lj.code !== 200 || !Array.isArray(lj.body)) obFail_(lj, "연동 준비 목록을 받지 못했습니다");
+    var same = lj.body.filter(function (x) { return obName_(x.name) === obName_(name); });
+    if (same.length) fail_("ob-dup", "연동 준비에 같은 이름 「" + same.map(function (x) { return x.name; }).join("」 「") + "」이(가) 이미 있습니다. 새로 만들지 말고 「잇기」로 이어 주세요");
+    var cj = obCall_({ op: "create", data: { name: name, open: open, login: { u: u, p: p } } });
+    if (cj.code !== 200 || !cj.body || !/^[0-9a-f]{12}$/.test(String(cj.body.id))) obFail_(cj, "연동 준비 페이지를 만들지 못했습니다");
+    made = cj.body;
+    CacheService.getScriptCache().remove("ob");
+    log_(who, "obnew", path + " → " + made.id);
+  } finally {
+    lock.releaseLock();
+  }
+
+  // 서비스 · 연동할 곳 · 이름 숨김은 내부 put 으로(만든 직후라 rev 1). 안 되면 만든 것은 그대로 두고 알려 준다
+  var warn = "";
+  if (Object.keys(svc).length || sel.length || plain) {
+    try {
+      var pj = obCall_({ op: "put", id: made.id, data: { rev: 1, name: name, open: open, due: "", slug: "", plain: plain, selected: sel, svc: svc } });
+      if (pj.code !== 200) warn = "서비스 · 연동할 곳 · 이름 숨김을 넣지 못했습니다(" + pj.code + "). 연동 준비 화면에서 정해 주세요";
+    } catch (e) { warn = "서비스 · 연동할 곳 · 이름 숨김을 넣지 못했습니다. 연동 준비 화면에서 정해 주세요"; }
+  }
+  var w;
+  try {
+    w = write_([{ op: "update", path: path, data: { ob: { id: made.id }, updatedAt: new Date().toISOString() } }], who);
+  } catch (e) {
+    fail_("ob-link", "연동 준비 페이지는 만들었지만(「" + name + "」) 운영 보드에 잇지 못했습니다. 상세판 「잇기」에서 골라 주세요");
+  }
+  return { ok: true, id: made.id, loginId: made.loginId || u, pwSame: !p, warn: warn, rev: w.rev };
 }
 
 function log_(who, what, path) {
