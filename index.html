@@ -608,6 +608,7 @@ function svcOnD(d,k){const s=d.svc?.[k];if(s==="on")return true;if(s==="off")ret
 function qaBadges(d){const qa=d.qa||{};return [["ai","AI 상담",qa.s==="sent"?(qa.at||1):0],["zt","제로톡",qa.by?.zt||0],["phone","전화",qa.by?.phone||0]].filter(([k])=>svcOnD(d,k)).map(([,l,at])=>`<span class="st ${at?"s-d":"s-t"}">${l} 질문 ${at?`보냄${at>1?" "+esc(tsFmt(at)):""}`:"아직"}</span>`).join(" ")}
 let toastT=0;
 const toast=(t,bad)=>{const e=$("#toast");e.textContent=t;e.classList.toggle("bad",!!bad);e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},3600)};
+const toastHold=t=>{const e=$("#toast");e.textContent=t;e.classList.remove("bad");e.hidden=false;clearTimeout(toastT)};   // 끝날 때까지 떠 있는 알림
 let obdAgain=false;
 async function loadObDocs(){
  if(!window.opsObDocs)return;
@@ -627,11 +628,12 @@ function obSave(cid,patch,okMsg){const k=obId(cid)||cid,run=()=>obSave1(cid,patc
 async function obSave1(cid,patch,okMsg){
  const d=obDoc(cid);
  if(!d||!window.opsObPut){toast("연동 준비 문서를 아직 받지 못했습니다. 잠시 뒤 다시 해 주세요.",true);return false}
+ toastHold("연동 준비에 저장하는 중… 10초쯤 걸립니다");   // 실제 뒷단은 연동 준비를 세 번 다녀온다
  try{const j=await window.opsObPut(obId(cid),{rev:d.rev,...(typeof patch==="function"?patch(d):patch)});
-  if(!j.doc){obdSig="";await loadObDocs();if(okMsg)toast(okMsg);rerender();return true}   /* 저장은 됐는데 다시 받지 못한 때 */
+  if(!j.doc){obdSig="";await loadObDocs();toast(okMsg||"저장했습니다.");rerender();return true}   /* 저장은 됐는데 다시 받지 못한 때 */
   OBD[obId(cid)]=j.doc;obdSig=JSON.stringify(OBD);
   if(j.row&&OB?.rows){const k=OB.rows.findIndex(r=>r.id===j.row.id);if(k>=0)OB.rows[k]=j.row;else OB.rows.push(j.row)}
-  if(okMsg)toast(okMsg);rerender();return true}
+  toast(okMsg||"저장했습니다.");rerender();return true}
  catch(err){toast(err?.code==="conflict"?"그사이 고객사가 저장했습니다. 새로 불러옵니다.":(err?.code==="ob-rule"&&err.message)||"저장하지 못했습니다("+(err?.code||"오류")+")",true);if(err?.code==="conflict"){obdSig="";loadObDocs()}return false}
 }
 /* 물어보는 창: 누른 단추의 번호를 돌려준다(닫으면 -1) */
