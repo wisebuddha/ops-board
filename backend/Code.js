@@ -21,7 +21,7 @@
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-15.1";
+var VERSION = "2026-12-16.1";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -70,6 +70,7 @@ function doPost(e) {
       case "obnew": return json_(obNew_(req, who));
       case "obdocs": return json_(obDocs_());
       case "obput": return json_(obPut_(req, who));
+      case "obdoc": return json_(obDoc_(req));
       case "obreview": return json_(obReview_(req, who));
       default: return json_({ ok: false, code: "bad-op" });
     }
@@ -374,23 +375,38 @@ function obNew_(req, who) {
  * obdocs  이어진 페이지의 내부용 문서를 한꺼번에 받아 준다(연동 준비 get 을 나란히). 「건넬 값」(values)은 빼고 준다.
  *         고객사가 보낸 비밀번호 · 키는 연동 준비 뒷단이 애초에 주지 않는다 — 문서엔 {done:true, secret:true} 뿐.
  *         고객사 화면 로그인 아이디 · 비밀번호(login, 우리가 정해 고객사에 보내는 것)와 링크 토큰은 온다(내부 화면과 같다).
+ * obdoc   이어진 페이지 한 곳의 문서를 다시 받는다 — {id} → {doc, row}. 저장 뒤 화면을 맞출 때 쓴다.
  * obput   {id, data:{rev, status?, phase3?, svc?, mig?, open?, slug?, plain?}} — 보낸 칸만 고친다.
  *         연동 준비 put 은 name · open · due · slug · plain 을 안 보내면 비우고, status 는 보낸 카드를 통째로 바꾸므로
- *         여기서 최신 문서를 받아(get) 합친 뒤 보낸다. 카드에서 고칠 수 있는 것은 s · okAt · checks 뿐(받은 값은 건드리지 않는다).
+ *         여기서 지금 문서에 합친 뒤 보낸다(받아 둔 사본의 rev 가 같으면 그것으로, 아니면 get). 돌려주는 것은 {rev} 뿐. 카드에서 고칠 수 있는 것은 s · okAt · checks 뿐(받은 값은 건드리지 않는다).
  *         규칙은 내부 화면과 같다: 확인됨은 로그인 · 권한 둘 다 ok 일 때만, 다시 요청은 받은 것 · 안 된 이유 · 부탁할 것을 다 적었을 때만.
  * obreview {id} — 데이터 검토 시트를 바로 만든다(연동 준비 review).
  * 연동 준비 뒷단 계약: 계약.md 1장(get · put) · 2장(status 규칙) · 7장(review) · 8장(phase3) · 10장(svc) · 14장(mig)
  */
 var OB_ID_RE = /^[0-9a-f]{12}$/;
 
+/* 이어진 id 목록. 판 rev 가 그대로면 시트를 다시 읽지 않는다(판에 무엇이든 쓰면 rev 가 올라 저절로 새로 읽는다) */
 function obLinked_() {
+  var cache = CacheService.getScriptCache(), ck = "obl:" + rev_(), hit = cache.get(ck);
+  if (hit !== null) { try { var l = JSON.parse(hit); if (Array.isArray(l)) return l; } catch (e) { } }
   var all = readAll_(), ids = [];
   for (var p in all) {
     if (p.indexOf("customers/") !== 0) continue;
     var ob = all[p].data.ob, id = isObj_(ob) ? String(ob.id || "") : "";
     if (OB_ID_RE.test(id) && ids.indexOf(id) < 0) ids.push(id);
   }
+  try { cache.put(ck, JSON.stringify(ids), 21600); } catch (e) { }
   return ids;
+}
+
+/* 받은 문서를 잠깐 들고 있는다(스크립트 캐시, 이 스크립트만 읽는다). 저장 때 rev 가 같으면 다시 받지 않고 쓴다 —
+   rev 는 연동 준비가 저장마다 올리고 put 이 rev 를 다시 대조하므로, 낡은 사본으로 덮어쓰는 일은 없다(409 로 막힌다) */
+function obCachePut_(doc) { try { CacheService.getScriptCache().put("obd:" + doc.id, JSON.stringify(obSlim_(doc)), 21600); } catch (e) { } }
+function obCacheGet_(id, rev) {
+  try {
+    var c = CacheService.getScriptCache().get("obd:" + id), d = c ? JSON.parse(c) : null;
+    return isObj_(d) && d.id === id && typeof rev === "number" && d.rev === rev ? d : null;
+  } catch (e) { return null; }
 }
 
 function obSlim_(doc) { var o = {}; for (var k in doc) if (k !== "values") o[k] = doc[k]; return o; }
@@ -414,7 +430,7 @@ function obDocs_() {
     rs.forEach(function (r, i) {
       var j;
       try { j = JSON.parse(r.getContentText()); } catch (e) { j = null; }
-      if (j && j.code === 200 && isObj_(j.body)) docs[ids[i]] = obSlim_(j.body);
+      if (j && j.code === 200 && isObj_(j.body)) { docs[ids[i]] = obSlim_(j.body); obCachePut_(j.body); }
       else miss.push(ids[i] + ":" + (j && typeof j.code === "number" ? j.code : r.getResponseCode()));
     });
     if (!Object.keys(docs).length) fail_("ob-unreachable", "연동 준비 문서를 받지 못했습니다(" + miss.join(", ") + ")");
@@ -471,21 +487,34 @@ function obPutData_(doc, d, who) {
 function obPut_(req, who) {
   var id = String(req.id || ""), d = isObj_(req.data) ? req.data : {};
   if (!OB_ID_RE.test(id) || obLinked_().indexOf(id) < 0) fail_("ob-not-linked", "운영 보드 고객사와 이어진 연동 준비 페이지가 아닙니다");
-  var g = obCall_({ op: "get", id: id });
-  if (g.code !== 200 || !isObj_(g.body)) obFail_(g, "연동 준비 문서를 받지 못했습니다");
-  var doc = g.body;
+  // 방금 받아 둔 사본의 rev 가 같으면 다시 받지 않는다(연동 준비를 한 번만 다녀온다). 없거나 다르면 받는다
+  var doc = obCacheGet_(id, d.rev);
+  if (!doc) {
+    var g = obCall_({ op: "get", id: id });
+    if (g.code !== 200 || !isObj_(g.body)) obFail_(g, "연동 준비 문서를 받지 못했습니다");
+    doc = g.body;
+  }
   if (typeof d.rev !== "number" || d.rev !== doc.rev) fail_("conflict", "그사이 연동 준비 문서가 바뀌었습니다");
   var data = obPutData_(doc, d, who);
   var p = obCall_({ op: "put", id: id, data: data });
+  var cache = CacheService.getScriptCache();
+  cache.remove("obd:" + id);
   if (p.code === 409) fail_("conflict", "그사이 연동 준비 문서가 바뀌었습니다");
   if (p.code !== 200) obFail_(p, "연동 준비에 저장하지 못했습니다");
-  CacheService.getScriptCache().remove("ob");
+  cache.remove("ob");
   log_(who, "obput", id + " " + Object.keys(d).filter(function (k) { return k !== "rev" && k !== "status"; }).concat(data.status ? Object.keys(data.status).map(function (c) { return c + "=" + data.status[c].s; }) : []).join(" "));
-  // 저장된 모습을 다시 받아 돌려준다(뒷단이 다듬은 값 그대로). 못 받으면 화면이 다음 새로 고침 때 맞춘다
-  var fresh = null;
-  try { var g2 = obCall_({ op: "get", id: id }); if (g2.code === 200 && isObj_(g2.body)) fresh = g2.body; } catch (e) { }
-  if (!fresh) return { ok: true, rev: p.body && p.body.rev, stale: true };
-  return { ok: true, doc: obSlim_(fresh), row: obRow_(fresh) };
+  // 저장된 모습은 돌려주지 않는다(다시 받으면 한 번 더 다녀와야 한다). 화면이 누른 것을 먼저 비추고 obdoc 으로 맞춘다
+  return { ok: true, rev: isObj_(p.body) && typeof p.body.rev === "number" ? p.body.rev : null };
+}
+
+/* 이어진 페이지 한 곳의 문서를 다시 받는다(저장 뒤 화면 맞추기). 받은 사본은 다음 저장이 쓴다 */
+function obDoc_(req) {
+  var id = String(req.id || "");
+  if (!OB_ID_RE.test(id) || obLinked_().indexOf(id) < 0) fail_("ob-not-linked", "운영 보드 고객사와 이어진 연동 준비 페이지가 아닙니다");
+  var g = obCall_({ op: "get", id: id });
+  if (g.code !== 200 || !isObj_(g.body)) obFail_(g, "연동 준비 문서를 받지 못했습니다");
+  obCachePut_(g.body);
+  return { ok: true, doc: obSlim_(g.body), row: obRow_(g.body) };
 }
 
 function obReview_(req, who) {

@@ -10,7 +10,7 @@ op "ob"(연동 준비 list 대리)는 가짜 숫자를 낸다: 고객사 문서�
 op "obnew"(연동 준비 페이지 만들기)는 가짜로 만든다: 메모리의 가짜 연동 준비 목록에 한 줄 더하고 고객사 문서 ob.id 를 잇는다.
 가짜 연동 준비 화면 주소는 /obfake/ 이고, 그 아래 data.js 는 곳 몇 개만 든 가짜 목록이다(만들기 폼의 「연동할 곳」 칩).
 """
-import copy, hashlib, http.server, json, os, pathlib, sys, uuid
+import copy, hashlib, http.server, json, os, pathlib, sys, time, uuid
 from datetime import datetime, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -96,6 +96,7 @@ def ob_new(req):
 
 # ---------- 연동 준비 사진(읽기만 해서 받아 둔 것) 위에서 도는 가짜: 고친 것은 메모리에만 ----------
 SNAP = None; OBMETA = {}
+SLOW = float(os.environ.get("OB_SLOW", "1.5"))   # 연동 준비 저장이 걸리는 시간 흉내(초). 실제는 5초쯤
 if len(sys.argv) > 2:
     _d = pathlib.Path(sys.argv[2])
     SNAP = json.loads((_d / "snap.json").read_text(encoding="utf-8"))
@@ -134,6 +135,13 @@ def ob_put(req):
         if k in data: d.setdefault("answers", {})[a] = data[k]
     d["rev"] = d.get("rev", 0) + 1; d["updated"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     print("가짜 obput", d.get("name"), json.dumps({k: v for k, v in data.items() if k != "login"}, ensure_ascii=False)[:300], flush=True)
+    time.sleep(SLOW)
+    return {"ok": True, "rev": d["rev"]}   # 실제 뒷단처럼 문서는 돌려주지 않는다(화면이 obdoc 으로 다시 받는다)
+
+def ob_doc(req):
+    d = (SNAP or {"docs": {}})["docs"].get(req.get("id"))
+    if not d: return {"ok": False, "code": "ob-not-linked"}
+    time.sleep(SLOW / 2)
     return {"ok": True, "doc": d, "row": ob_row(d)}
 
 def ob_list():
@@ -173,6 +181,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         elif req["op"] == "ob": res = ob_list()
         elif req["op"] == "obnew": res = ob_new(req)
         elif req["op"] == "obdocs": res = ob_docs()
+        elif req["op"] == "obdoc": res = ob_doc(req)
         elif req["op"] == "obput": res = ob_put(req)
         elif req["op"] == "obreview": res = {"ok": True, "urls": ["https://drive.example.invalid/가짜-데이터검토시트.xlsx"], "missing": []} if SNAP else {"ok": False, "code": "ob-off"}
         else: res = {"ok": False, "code": "bad-op"}

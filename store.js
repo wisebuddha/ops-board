@@ -99,6 +99,8 @@
   window.opsObDocs = function () { return call({ op: "obdocs" }); };
   // 연동 준비 문서에서 보낸 칸만 고친다(카드 확인됨 · 다시 요청, 계약 후 계정 열기, 서비스, 이관 값, 이름 숨김, 오픈 예정일). rev 가 다르면 conflict
   window.opsObPut = function (id, data) { return call({ op: "obput", id: id, data: data }); };
+  // 저장 뒤 그 문서 한 곳만 다시 받는다({doc, row}). 뒷단이 다듬은 참 모습으로 화면을 맞춘다
+  window.opsObDoc = function (id) { return call({ op: "obdoc", id: id }); };
   // 데이터 검토 시트를 지금 만든다
   window.opsObReview = function (id) { return call({ op: "obreview", id: id }); };
 

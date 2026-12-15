@@ -80,8 +80,8 @@ t("obdocs — 이어진 페이지만, 건넬 값 빼고, 비밀 값은 표시만
 t("obput 빈 고침 — rev 말고는 아무것도 안 바뀐다", () => {
   const before = get(); calls = [];
   const r = ops.obPut_({ id: ID, data: { rev: before.rev } }, "yongseok.lee@x");
-  assert.deepStrictEqual(calls, ["get", "put", "get"]);
-  assert.deepStrictEqual(strip(get()), strip(before)); assert.strictEqual(r.doc.rev, before.rev + 1);
+  assert.deepStrictEqual(calls, ["put"]);   // obdocs 가 받아 둔 사본의 rev 가 같아 다시 받지 않는다
+  assert.deepStrictEqual(strip(get()), strip(before)); assert.strictEqual(r.rev, before.rev + 1); assert.strictEqual(r.doc, undefined);
   assert.strictEqual(vault().replace(/^'/, ""), "made-up-secret");
 });
 
@@ -98,7 +98,9 @@ t("확인됨은 로그인 · 권한을 둘 다 본 뒤에만", () => {
   assert.strictEqual(vault().replace(/^'/, ""), "made-up-secret");
   assert.deepStrictEqual([d.open, d.due, d.slug, d.plain, d.brands, d.selected, Object.keys(d.cards)], ["2026-12-30", "2026-12-20", "acme", true, ["뽀득키즈"], ["smartstore"], ["ez-login", "ss-invite"]]);
   assert.deepStrictEqual(d.answers, before.answers);
-  assert.deepStrictEqual([r.row.total, r.row.sent, r.row.ok, r.row.redo, r.row.answered, r.row.phase3], [2, 0, 1, 0, 2, true]);
+  const row = ops.obDoc_({ id: ID }).row;   // 저장은 rev 만 돌려주고, 줄 숫자는 obdoc 이 준다
+  assert.strictEqual(r.rev, d.rev);
+  assert.deepStrictEqual([row.total, row.sent, row.ok, row.redo, row.answered, row.phase3], [2, 0, 1, 0, 2, true]);
   const lg = tab("기록"); assert.strictEqual(lg._get(lg.getLastRow(), 4), "확인됨");
 });
 
@@ -164,6 +166,42 @@ t("오픈 예정일 · 영문 이름은 답(co.open · brand.1.slug)도 같이 �
   const r2 = get().rev;
   ops.obPut_({ id: ID, data: { rev: r2, open: "" } }, "a@x");   // 비우기는 받지 않는다
   assert.strictEqual(get().open, "2027-02-03");
+});
+
+t("받아 둔 사본 — 없으면 받고(get → put), obdoc 이 새로 받아 두면 다음 저장은 put 한 번", () => {
+  calls = [];
+  ops.obPut_({ id: ID, data: { rev: get().rev, svc: { phone: "on" } } }, "a@x");      // 앞 저장이 사본을 지웠으니 받아야 한다
+  assert.deepStrictEqual(calls.filter((c) => c !== "get").concat(calls.filter((c) => c === "get").slice(1)), ["put"]);
+  calls = [];
+  const f = ops.obDoc_({ id: ID });
+  assert.deepStrictEqual(calls, ["get"]); assert.strictEqual(f.doc.rev, get().rev); assert.strictEqual(f.doc.values, undefined); assert.strictEqual(f.row.id, ID);
+  calls = [];
+  const r = ops.obPut_({ id: ID, data: { rev: f.doc.rev, status: { "ez-login": { checks: { login: "no" } } } } }, "a@x");
+  assert.deepStrictEqual(calls, ["put"]); assert.strictEqual(r.rev, f.doc.rev + 1);
+  assert.strictEqual(get().status["ez-login"].checks.login, "no");
+  assert.strictEqual(vault().replace(/^'/, ""), "made-up-secret");
+  assert.strictEqual(code(() => ops.obDoc_({ id: "0123456789ab" })), "ob-not-linked");
+});
+
+t("낡은 사본으로는 덮어쓰지 못한다 — 그사이 고객사가 저장했으면 conflict", () => {
+  const f = ops.obDoc_({ id: ID });                                   // 사본 rev N
+  const cv = obPost({ op: "put", k: KEY, id: ID, data: { rev: f.doc.rev, name: f.doc.name, open: f.doc.open, due: f.doc.due || "", slug: f.doc.slug, plain: f.doc.plain } });   // 다른 곳에서 저장 → N+1
+  assert.strictEqual(cv.code, 200);
+  calls = [];
+  assert.strictEqual(code(() => ops.obPut_({ id: ID, data: { rev: f.doc.rev, svc: { ai: "off" } } }, "a@x")), "conflict");
+  assert.deepStrictEqual(calls, ["put"]);                               // 사본을 믿고 보냈지만 연동 준비가 409 로 막는다
+  assert.notStrictEqual(get().svc && get().svc.ai, "off");
+  calls = [];
+  assert.strictEqual(code(() => ops.obPut_({ id: ID, data: { rev: f.doc.rev, svc: { ai: "off" } } }, "a@x")), "conflict");
+  assert.deepStrictEqual(calls, ["get"]);                               // 막힌 뒤엔 사본이 지워져 새로 받고, rev 가 달라 바로 거절
+});
+
+t("한 번에 묶어 보낸 것 — 로그인 · 권한 확인과 확인됨을 같이 보내도 규칙을 지킨 것으로 본다", () => {
+  ops.obPut_({ id: ID, data: { rev: get().rev, status: { "ez-login": { s: "sent", okAt: null, checks: { login: "", perm: "" } } } } }, "a@x");
+  assert.strictEqual(code(() => ops.obPut_({ id: ID, data: { rev: get().rev, status: { "ez-login": { s: "ok", checks: { login: "ok" } } } } }, "a@x")), "ob-rule");
+  ops.obPut_({ id: ID, data: { rev: get().rev, status: { "ez-login": { s: "ok", okAt: 1765900000001, checks: { login: "ok", perm: "ok" } } } } }, "a@x");
+  const c = get().status["ez-login"];
+  assert.strictEqual(c.s, "ok"); assert.strictEqual(c.checks.login, "ok"); assert.strictEqual(c.checks.perm, "ok");
 });
 
 console.log(n + "개 모두 통과, 기록 " + logs.length + "줄");

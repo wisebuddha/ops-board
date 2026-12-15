@@ -617,25 +617,65 @@ async function loadObDocs(){
  const rs=JSON.stringify((OB?.rows||[]).map(r=>[r.id,r.updated]));
  if(OBD&&obdSig&&!obdErr&&OB?.on&&rs===obdRows)return;
  obdBusy=true;
- try{const j=await window.opsObDocs();const sig=JSON.stringify(j.docs||{});if(j.meta)OBM=j.meta;obdErr="";obdRows=rs;if(sig!==obdSig||!OBD){obdSig=sig;OBD=j.docs||{};rerender()}}
+ try{const j=await window.opsObDocs(),docs=j.docs||{},sig=JSON.stringify(docs);if(j.meta)OBM=j.meta;obdErr="";obdRows=rs;
+  for(const k in docs)if(obPending(k)&&OBD?.[k])docs[k]=OBD[k];   // 저장이 나가 있는 문서는 누른 것을 비춘 지금 모습을 둔다
+  if(sig!==obdSig||!OBD){obdSig=sig;OBD=docs;rerender()}}
  catch(err){const was=obdErr;obdErr=err?.code||"오류";if(!OBD)OBD={};if(was!==obdErr)rerender()}
  obdBusy=false;if(obdAgain){obdAgain=false;return loadObDocs()}
 }
-/* 한 문서의 저장은 줄을 세운다 — 실제 뒷단은 한 번에 몇 초 걸려, 연달아 누르면 뒤엣것이 옛 rev 로 나가 버려진다.
-   patch 가 함수면 차례가 왔을 때의 문서로 만든다(앞 저장이 바꾼 값을 되돌리지 않게) */
-const obChain={};
-function obSave(cid,patch,okMsg){const k=obId(cid)||cid,run=()=>obSave1(cid,patch,okMsg),p=(obChain[k]||Promise.resolve()).then(run,run);obChain[k]=p.catch(()=>{});return p}
-async function obSave1(cid,patch,okMsg){
- const d=obDoc(cid);
- if(!d||!window.opsObPut){toast("연동 준비 문서를 아직 받지 못했습니다. 잠시 뒤 다시 해 주세요.",true);return false}
- toastHold("연동 준비에 저장하는 중… 10초쯤 걸립니다");   // 실제 뒷단은 연동 준비를 세 번 다녀온다
- try{const j=await window.opsObPut(obId(cid),{rev:d.rev,...(typeof patch==="function"?patch(d):patch)});
-  if(!j.doc){obdSig="";await loadObDocs();toast(okMsg||"저장했습니다.");rerender();return true}   /* 저장은 됐는데 다시 받지 못한 때 */
-  OBD[obId(cid)]=j.doc;obdSig=JSON.stringify(OBD);
-  if(j.row&&OB?.rows){const k=OB.rows.findIndex(r=>r.id===j.row.id);if(k>=0)OB.rows[k]=j.row;else OB.rows.push(j.row)}
-  toast(okMsg||"저장했습니다.");rerender();return true}
- catch(err){toast(err?.code==="conflict"?"그사이 고객사가 저장했습니다. 새로 불러옵니다.":(err?.code==="ob-rule"&&err.message)||"저장하지 못했습니다("+(err?.code||"오류")+")",true);if(err?.code==="conflict"){obdSig="";loadObDocs()}return false}
+/* 연동 준비 저장 — 실제 뒷단은 연동 준비를 다녀오느라 한 번에 5초쯤 걸린다. 그래서
+   1) 누른 것은 화면에 바로 비춘다(obEcho). 저장은 뒤에서 나간다.
+   2) 한 문서의 저장은 한 번에 하나만 나간다. 나가 있는 동안 더 누른 것은 한 묶음으로 합쳐(obMerge) 다음에 한 번에 보낸다.
+   3) 줄이 비면 그 문서를 다시 받아(obdoc) 뒷단이 다듬은 참 모습으로 맞춘다. 실패하면 누른 것을 버리고 다시 받는다. */
+const obSq={};   // 연동 준비 id → {busy, next:{patch, wait:[], msg}}
+const obPending=k=>!!(obSq[k]&&(obSq[k].busy||obSq[k].next));
+const obRowSet=row=>{if(row&&OB?.rows){const i=OB.rows.findIndex(r=>r.id===row.id);if(i>=0)OB.rows[i]=row;else OB.rows.push(row)}};
+function obEcho(d,p){
+ for(const [c,x] of Object.entries(p.status||{})){const cur=(d.status=d.status||{})[c]=d.status[c]||{s:"todo",items:{},checks:{}};
+  if(x.checks)cur.checks={...(cur.checks||{}),...x.checks};
+  if("s" in x)cur.s=x.s==="sent"&&typeof cur.at!=="number"?"todo":x.s;
+  if("okAt" in x)cur.okAt=x.okAt}
+ for(const k of ["phase3","svc","mig"])if(p[k])d[k]={...(d[k]||{}),...p[k]};
+ if(p.phase3?.open&&!d.phase3.at)d.phase3.at=TODAY;
+ if("plain" in p)d.plain=!!p.plain;
+ if(p.open){d.open=p.open;(d.answers=d.answers||{})["co.open"]=p.open}
+ if("slug" in p){d.slug=p.slug;(d.answers=d.answers||{})["brand.1.slug"]=p.slug}
+ const r=OB?.rows?.find(r=>r.id===d.id);
+ if(r){const cs=Object.keys(d.cards||{}),n=s=>cs.filter(c=>d.status?.[c]?.s===s).length;r.sent=n("sent");r.ok=n("ok");r.redo=n("redo");r.phase3=!!d.phase3?.open}
 }
+function obMerge(a,b){
+ for(const [c,x] of Object.entries(b.status||{})){const t=(a.status=a.status||{})[c]=a.status[c]||{};if(x.checks)t.checks={...(t.checks||{}),...x.checks};for(const f of ["s","okAt"])if(f in x)t[f]=x[f]}
+ for(const k of ["phase3","svc","mig"])if(b[k])a[k]={...(a[k]||{}),...b[k]};
+ for(const k of ["plain","open","slug"])if(k in b)a[k]=b[k];
+ return a}
+function obSave(cid,patch,okMsg){
+ const k=obId(cid),d=obDoc(cid);
+ if(!d||!window.opsObPut){toast("연동 준비 문서를 아직 받지 못했습니다. 잠시 뒤 다시 해 주세요.",true);return Promise.resolve(false)}
+ const pv=typeof patch==="function"?patch(d):patch,q=obSq[k]=obSq[k]||{busy:false,next:null};
+ obEcho(d,pv);
+ return new Promise(res=>{if(!q.next)q.next={patch:{},wait:[],msg:""};obMerge(q.next.patch,pv);q.next.wait.push(res);if(okMsg)q.next.msg=okMsg;
+  toastHold("저장하는 중…");rerender();if(!q.busy)obRun(k)});
+}
+async function obRun(k){
+ const q=obSq[k];q.busy=true;let bad=false;
+ while(q.next){const b=q.next;q.next=null;let ok=false;
+  try{const d=OBD?.[k];if(!d)throw {code:"no-doc"};
+   const j=await window.opsObPut(k,{rev:d.rev,...b.patch}),cur=OBD?.[k];
+   if(cur&&typeof j.rev==="number")cur.rev=j.rev;else bad=true;   // 새 rev 를 모르면 다시 받아야 다음 저장이 된다
+   ok=true;if(q.next)toastHold("저장하는 중…");else toast(b.msg||"저장했습니다.")}
+  catch(err){bad=true;toast(err?.code==="conflict"?"그사이 고객사가 저장했습니다. 방금 누른 것은 들어가지 않았습니다 — 새로 불러옵니다.":(err?.code==="ob-rule"&&err.message)||"저장하지 못했습니다("+(err?.code||"오류")+") — 새로 불러옵니다.",true);
+   if(q.next){q.next.wait.forEach(f=>f(false));q.next=null}}   // 그 뒤에 누른 것도 버린다(옛 문서 위에 누른 것이라)
+  b.wait.forEach(f=>f(ok))}
+ q.busy=false;obFresh(k,bad);
+}
+async function obFresh(k,force){
+ const all=()=>{if(force&&!obPending(k)){obdSig="";loadObDocs()}};
+ if(!window.opsObDoc)return all();
+ try{const j=await window.opsObDoc(k);if(obPending(k)||!j.doc||!OBD)return;   // 그사이 또 눌렀으면 그 저장이 끝난 뒤에 맞춘다
+  OBD[k]=j.doc;obRowSet(j.row);obdSig=JSON.stringify(OBD);obdRows=JSON.stringify((OB?.rows||[]).map(r=>[r.id,r.updated]));rerender()}
+ catch(err){all()}
+}
+window.addEventListener("beforeunload",e=>{if(Object.keys(obSq).some(obPending)){e.preventDefault();e.returnValue=""}});   // 저장이 나가는 중에 닫으면 묻는다
 /* 물어보는 창: 누른 단추의 번호를 돌려준다(닫으면 -1) */
 let askEnd=null;
 function ask(html,actions){
