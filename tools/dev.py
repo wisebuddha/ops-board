@@ -34,7 +34,9 @@ def write(ops):
     for o in ops:
         p = o.get("path")
         if o["op"] == "add":
-            p = o["coll"] + "/" + uuid.uuid4().hex[:16]; added.append(p)
+            p = o["coll"] + "/" + (o.get("id") or uuid.uuid4().hex[:16])
+            if p in new: return {"ok": False, "code": "already-exists", "message": p}
+            added.append(p)
         cur = new.get(p)
         if o.get("ifVersion") is not None and (cur["version"] if cur else 0) != o["ifVersion"]:
             return {"ok": False, "code": "conflict", "message": p}
@@ -102,7 +104,7 @@ if len(sys.argv) > 2:
 def ob_row(d):
     cards = d.get("cards") or {}; st = d.get("status") or {}
     n = lambda s: sum(1 for c in cards if (st.get(c) or {}).get("s") == s)
-    return {"id": d["id"], "name": d.get("name", ""), "token": d.get("token", ""), "updated": (d.get("updated") or "")[:16].replace("T", " "),
+    return {"id": d["id"], "name": d.get("name", ""), "token": d.get("token", ""), "updated": d.get("updated") or "",   # 실제 뒷단처럼 그대로(화면이 다듬는다)
             "total": len(cards), "sent": n("sent"), "ok": n("ok"), "redo": n("redo"), "qa": (d.get("qa") or {}).get("s", "todo"),
             "answered": len(d.get("answers") or {}), "phase3": bool((d.get("phase3") or {}).get("open"))}
 
@@ -119,13 +121,17 @@ def ob_put(req):
     for cid, patch in (data.get("status") or {}).items():
         cur = d.setdefault("status", {}).setdefault(cid, {"s": "todo", "items": {}, "checks": {}})
         chk = patch.pop("checks", None)
+        if patch.get("s") == "sent" and not isinstance(cur.get("at"), (int, float)): patch["s"] = "todo"   # 보낸 적 없는 카드는 할 일로
         cur.update(patch)
         if isobj(chk): cur["checks"] = {**(cur.get("checks") or {}), **chk}
     for k in ("phase3", "svc", "mig", "login"):
         if isobj(data.get(k)): d[k] = {**(d.get(k) or {}), **data[k]}
     if isobj(data.get("phase3")) and d["phase3"].get("open") and not d["phase3"].get("at"): d["phase3"]["at"] = datetime.now().strftime("%Y-%m-%d")
+    if data.get("open") == "": data.pop("open")   # 실제 뒷단처럼 오픈 예정일 비우기는 받지 않는다
     for k in ("name", "open", "due", "slug", "plain", "selected", "ask"):
         if k in data: d[k] = data[k]
+    for k, a in (("open", "co.open"), ("slug", "brand.1.slug")):   # 연동 준비 화면이 먼저 쓰는 답도 같이
+        if k in data: d.setdefault("answers", {})[a] = data[k]
     d["rev"] = d.get("rev", 0) + 1; d["updated"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     print("가짜 obput", d.get("name"), json.dumps({k: v for k, v in data.items() if k != "login"}, ensure_ascii=False)[:300], flush=True)
     return {"ok": True, "doc": d, "row": ob_row(d)}

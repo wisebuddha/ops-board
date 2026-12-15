@@ -372,7 +372,8 @@ function obNew_(req, who) {
 /* ---------- 연동 준비 문서 보기 · 고치기 (12/15) ----------
  * 운영 보드 고객사 문서에 ob.id 로 이어진 연동 준비 페이지만 다룬다(이어지지 않은 id 는 거절).
  * obdocs  이어진 페이지의 내부용 문서를 한꺼번에 받아 준다(연동 준비 get 을 나란히). 「건넬 값」(values)은 빼고 준다.
- *         비밀 값(받은 비밀번호 · 키)은 연동 준비 뒷단이 애초에 주지 않는다 — 문서엔 {done:true, secret:true} 뿐.
+ *         고객사가 보낸 비밀번호 · 키는 연동 준비 뒷단이 애초에 주지 않는다 — 문서엔 {done:true, secret:true} 뿐.
+ *         고객사 화면 로그인 아이디 · 비밀번호(login, 우리가 정해 고객사에 보내는 것)와 링크 토큰은 온다(내부 화면과 같다).
  * obput   {id, data:{rev, status?, phase3?, svc?, mig?, open?, slug?, plain?}} — 보낸 칸만 고친다.
  *         연동 준비 put 은 name · open · due · slug · plain 을 안 보내면 비우고, status 는 보낸 카드를 통째로 바꾸므로
  *         여기서 최신 문서를 받아(get) 합친 뒤 보낸다. 카드에서 고칠 수 있는 것은 s · okAt · checks 뿐(받은 값은 건드리지 않는다).
@@ -405,7 +406,7 @@ function obDocs_() {
   var props = PropertiesService.getScriptProperties();
   var url = props.getProperty("OB_URL"), key = props.getProperty("OB_KEY");
   if (!url || !key) return { ok: true, on: false, docs: {} };
-  var ids = obLinked_().slice(0, 20), docs = {}, miss = [];
+  var linked = obLinked_(), ids = linked.slice(0, 20), docs = {}, miss = linked.slice(20).map(function (id) { return id + ":over"; });   // 한 번에 20곳까지
   if (ids.length) {
     var rs = UrlFetchApp.fetchAll(ids.map(function (id) {
       return { url: url, method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify({ op: "get", k: key, id: id }), muteHttpExceptions: true, followRedirects: true };
@@ -416,7 +417,7 @@ function obDocs_() {
       if (j && j.code === 200 && isObj_(j.body)) docs[ids[i]] = obSlim_(j.body);
       else miss.push(ids[i] + ":" + (j && typeof j.code === "number" ? j.code : r.getResponseCode()));
     });
-    if (miss.length === ids.length) fail_("ob-unreachable", "연동 준비 문서를 받지 못했습니다(" + miss.join(", ") + ")");
+    if (!Object.keys(docs).length) fail_("ob-unreachable", "연동 준비 문서를 받지 못했습니다(" + miss.join(", ") + ")");
   }
   return { ok: true, on: true, at: new Date().toISOString(), docs: docs, miss: miss };
 }
@@ -424,8 +425,13 @@ function obDocs_() {
 /* 최신 문서(doc)와 화면이 보낸 것(d)으로 연동 준비 put 에 보낼 data 를 만든다. 시험하기 쉽게 따로 뗐다(부르는 것 없음) */
 function obPutData_(doc, d, who) {
   var out = { rev: doc.rev, name: doc.name, open: String(doc.open || ""), due: String(doc.due || ""), slug: String(doc.slug || ""), plain: doc.plain === true };
-  if (typeof d.open === "string") out.open = /^\d{4}-\d{2}-\d{2}$/.test(d.open) ? d.open : "";
-  if (typeof d.slug === "string") out.slug = d.slug.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+  // 오픈 예정일 · 영문 이름은 연동 준비 화면이 답(co.open · brand.1.slug)을 먼저 쓰므로 답도 같이 고친다(내부 화면 setBasic 과 같은 자리).
+  // 답은 지도를 통째로 보내야 해서 지금 답에 그 칸만 바꿔 싣는다. 오픈 예정일 비우기는 여기서 받지 않는다
+  var ans = null;
+  function setAns(k, v) { if (!ans) ans = Object.assign({}, isObj_(doc.answers) ? doc.answers : {}); ans[k] = v; }
+  if (typeof d.open === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.open)) { out.open = d.open; setAns("co.open", d.open); }
+  if (typeof d.slug === "string") { out.slug = d.slug.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40); setAns("brand.1.slug", out.slug); }
+  if (ans) out.answers = ans;
   if (typeof d.plain === "boolean") out.plain = d.plain;
   ["phase3", "svc", "mig"].forEach(function (k) {
     if (isObj_(d[k])) out[k] = Object.assign({}, isObj_(doc[k]) ? doc[k] : {}, d[k]);
@@ -450,7 +456,8 @@ function obPutData_(doc, d, who) {
         if (["sent", "ok", "redo"].indexOf(patch.s) < 0) fail_("bad-request", "모르는 상태입니다");
         if (patch.s === "ok" && (ck.login !== "ok" || ck.perm !== "ok")) fail_("ob-rule", "로그인과 권한을 먼저 확인해 주세요");
         if (patch.s === "redo" && !(ck.got && ck.why && ck.ask)) fail_("ob-rule", "받은 것 · 안 된 이유 · 부탁할 것을 모두 적어 주세요");
-        next.s = patch.s;
+        // 고객사가 보낸 적 없는 카드(at 없음)에 건 다시 요청을 거두면 확인 대기가 아니라 할 일로 돌아간다
+        next.s = patch.s === "sent" && !(cur && typeof cur.at === "number") ? "todo" : patch.s;
         next.okAt = patch.s === "ok" ? (typeof patch.okAt === "number" ? patch.okAt : Date.now()) : null;
         ck.by = by;
       }

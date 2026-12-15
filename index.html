@@ -485,6 +485,9 @@ const obQa=r=>r.qa==="sent"?"질문 답 보냄":(+r.answered?`질문 ${+r.answer
 /* 고객사 링크: 회사 이름 쓰면 안 되는 곳(noname)은 그쪽 주소로 */
 const obLink=id=>{const r=obRow(id);if(!r||!r.token)return"";const site=custs[id]?.noname&&OB.sitePlain?OB.sitePlain:OB.site;return /^https?:\/\/[^#\s]+\/$/.test(site||"")?site+"#t="+r.token:""};
 const obAt=()=>{const d=new Date(OB?.at||"");return isNaN(d)?"":`${md(iso(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const obUpd=s=>String(s||"").slice(5,16).replace("T"," ");   // 실제 뒷단은 2026-12-14T16:34:55 로 준다
+const obOpenOf=d=>/^\d{4}-\d{2}-\d{2}$/.test(d?.answers?.["co.open"]||"")?d.answers["co.open"]:(d?.open||"");   // 연동 준비 화면은 답(co.open · brand.1.slug)을 먼저 쓴다
+const obSlugOf=d=>d?.answers?.["brand.1.slug"]||d?.slug||"";
 const obAdmin=()=>/^https?:\/\//.test(OB?.admin||"")?OB.admin:"";
 async function loadOb(fresh){
  if(!window.opsOb)return;if(obBusy){if(fresh)obAgain=true;return}obBusy=true;
@@ -572,7 +575,7 @@ function obBoxHTML(id){
  const pick=`<select id="obPick" aria-label="연동 준비 고객사 고르기"><option value="">연동 준비 고객사 고르기…</option>${(OB.rows||[]).filter(x=>!used.has(x.id)||x.id===obId(id)).map(x=>`<option value="${esc(x.id)}"${x.id===obId(id)?" selected":""}>${esc(x.name)} · ${obGot(x)}/${+x.total||0}</option>`).join("")}</select><button type="button" class="btn ghost" data-oblink="${esc(id)}">${obId(id)?"짝 바꾸기":"잇기"}</button>${obId(id)?`<button type="button" class="chip" data-obunlink="${esc(id)}">짝 끊기</button>`:""}`;
  if(!r)return `<div class="sec box"><h3>연동 준비</h3><p class="empty" style="padding-left:0">${obId(id)?"짝지은 id 를 연동 준비 목록에서 찾지 못했습니다. 다시 골라 주세요.":"아직 연동 준비 페이지와 잇지 않았습니다. 새로 만들거나, 연동 준비에 이미 있으면 골라 이어 주세요."}</p>${obId(id)?"":obMk===id&&obF?obMkHTML(id):`<div class="obact" style="margin-bottom:10px"><button type="button" class="btn" data-obmk="${esc(id)}">연동 준비 페이지 만들기</button></div>`}<div class="obact">${pick}${ad?`<a class="src" href="${esc(ad)}" target="_blank" rel="noopener">연동 준비 화면 열기 ↗</a>`:""}</div></div>`;
  const lk=obLink(id);
- return `<div class="sec box"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>연동 준비</h3><span class="src">연동 준비 이름: ${esc(r.name)} · 마지막 변경 ${esc(r.updated||"")}</span></div>
+ return `<div class="sec box"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>연동 준비</h3><span class="src">연동 준비 이름: ${esc(r.name)} · 마지막 변경 ${esc(obUpd(r.updated))}</span></div>
  ${obDoneHTML(id)}
  <div class="obgrid">
   <div class="obn"><b>${obGot(r)}/${+r.total||0}</b><span>받음 / 전체 카드</span></div>
@@ -596,40 +599,51 @@ const obDoc=id=>{const i=obId(id);return i&&OBD?OBD[i]||null:null};
 const p3On=id=>{const d=obDoc(id);return d?!!d.phase3?.open:!!obRow(id)?.phase3};
 const tsFmt=v=>{if(!v)return"";const d=new Date(v);return isNaN(d)?"":`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const priOf=(d,plat)=>{const v=String(d.answers?.["ch."+plat+".pri"]||"");return /^1차/.test(v)?1:/^2차/.test(v)?2:0};
-function obCards(d){return Object.entries(d.cards||{}).map(([cid,c])=>{const m=OBM.cards?.[cid]||{};return {cid,p:c.p||"",t:c.t||"",rows:Array.isArray(c.rows)?c.rows:[],st:d.status?.[cid]||{s:"todo"},stage:m.stage===3?3:2,pri:priOf(d,m.platform||"")}})}
+function obCards(d){return Object.entries(d.cards||{}).map(([cid,c])=>{const m=OBM.cards?.[cid]||{};return {cid,p:c.p||"",t:c.t||"",rows:Array.isArray(c.rows)?c.rows:[],st:d.status?.[cid]||{s:"todo"},stage:cid==="other-account"?(d.phase3?.other===3?3:2):m.stage===3?3:2,pri:priOf(d,m.platform||"")}})}
 const itemOf=(c,r)=>(r.s?c.st.byBrand?.[r.s]?.items:c.st.items)?.[r.l];
 const filled=it=>!!(it&&(it.done||String(it.v??"").trim()));
-const missOf=c=>c.rows.filter(r=>r.lv==="must"&&!filled(itemOf(c,r)));
+const sameAcc=(c,r)=>!!(r.s&&c.st.byBrand?.[r.s]?.same);   // 브랜드가 「같은 계정」이면 그 브랜드 칸은 받을 것이 없다
+const missOf=c=>c.rows.filter(r=>r.lv==="must"&&!sameAcc(c,r)&&!filled(itemOf(c,r)));
 function svcOnD(d,k){const s=d.svc?.[k];if(s==="on")return true;if(s==="off")return false;const a=d.answers||{};if(a["svc."+k]==="1")return true;if(a["svc."+k]==="0")return false;return !OBSV.some(([x])=>d.svc?.[x]||a["svc."+x]!=null)&&k==="ai"}
 function qaBadges(d){const qa=d.qa||{};return [["ai","AI 상담",qa.s==="sent"?(qa.at||1):0],["zt","제로톡",qa.by?.zt||0],["phone","전화",qa.by?.phone||0]].filter(([k])=>svcOnD(d,k)).map(([,l,at])=>`<span class="st ${at?"s-d":"s-t"}">${l} 질문 ${at?`보냄${at>1?" "+esc(tsFmt(at)):""}`:"아직"}</span>`).join(" ")}
 let toastT=0;
 const toast=(t,bad)=>{const e=$("#toast");e.textContent=t;e.classList.toggle("bad",!!bad);e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},3600)};
+let obdAgain=false;
 async function loadObDocs(){
- if(!window.opsObDocs||obdBusy)return;
+ if(!window.opsObDocs)return;
+ if(obdBusy){if(!obdSig)obdAgain=true;return}
  /* 목록(op ob)의 「마지막 변경」이 그대로면 문서도 그대로다 — 다시 받지 않는다. obdSig 를 비우면 무조건 다시 받는다 */
  const rs=JSON.stringify((OB?.rows||[]).map(r=>[r.id,r.updated]));
  if(OBD&&obdSig&&!obdErr&&OB?.on&&rs===obdRows)return;
  obdBusy=true;
  try{const j=await window.opsObDocs();const sig=JSON.stringify(j.docs||{});if(j.meta)OBM=j.meta;obdErr="";obdRows=rs;if(sig!==obdSig||!OBD){obdSig=sig;OBD=j.docs||{};rerender()}}
  catch(err){const was=obdErr;obdErr=err?.code||"오류";if(!OBD)OBD={};if(was!==obdErr)rerender()}
- obdBusy=false;
+ obdBusy=false;if(obdAgain){obdAgain=false;return loadObDocs()}
 }
-async function obSave(cid,patch,okMsg){
+/* 한 문서의 저장은 줄을 세운다 — 실제 뒷단은 한 번에 몇 초 걸려, 연달아 누르면 뒤엣것이 옛 rev 로 나가 버려진다.
+   patch 가 함수면 차례가 왔을 때의 문서로 만든다(앞 저장이 바꾼 값을 되돌리지 않게) */
+const obChain={};
+function obSave(cid,patch,okMsg){const k=obId(cid)||cid,run=()=>obSave1(cid,patch,okMsg),p=(obChain[k]||Promise.resolve()).then(run,run);obChain[k]=p.catch(()=>{});return p}
+async function obSave1(cid,patch,okMsg){
  const d=obDoc(cid);
  if(!d||!window.opsObPut){toast("연동 준비 문서를 아직 받지 못했습니다. 잠시 뒤 다시 해 주세요.",true);return false}
- try{const j=await window.opsObPut(obId(cid),{rev:d.rev,...patch});
+ try{const j=await window.opsObPut(obId(cid),{rev:d.rev,...(typeof patch==="function"?patch(d):patch)});
   if(!j.doc){obdSig="";await loadObDocs();if(okMsg)toast(okMsg);rerender();return true}   /* 저장은 됐는데 다시 받지 못한 때 */
   OBD[obId(cid)]=j.doc;obdSig=JSON.stringify(OBD);
   if(j.row&&OB?.rows){const k=OB.rows.findIndex(r=>r.id===j.row.id);if(k>=0)OB.rows[k]=j.row;else OB.rows.push(j.row)}
   if(okMsg)toast(okMsg);rerender();return true}
- catch(err){toast(err?.code==="conflict"?"그사이 고객사가 저장했습니다. 새로 불러옵니다.":"저장하지 못했습니다("+(err?.code||"오류")+")",true);if(err?.code==="conflict"){obdSig="";loadObDocs()}return false}
+ catch(err){toast(err?.code==="conflict"?"그사이 고객사가 저장했습니다. 새로 불러옵니다.":(err?.code==="ob-rule"&&err.message)||"저장하지 못했습니다("+(err?.code||"오류")+")",true);if(err?.code==="conflict"){obdSig="";loadObDocs()}return false}
 }
 /* 물어보는 창: 누른 단추의 번호를 돌려준다(닫으면 -1) */
+let askEnd=null;
 function ask(html,actions){
  const dg=$("#ask");
+ if(askEnd)askEnd(-1,true);   // 앞 물음이 남아 있으면 「닫음」으로 끝낸다(창은 그대로 두고 내용만 바꾼다)
  dg.innerHTML=`<div class="askb">${html}</div><div class="askf">${actions.map((a,i)=>`<button type="button" class="btn${a.ghost?" ghost":""}" data-ask="${i}">${esc(a.l)}</button>`).join("")}</div>`;
- return new Promise(res=>{const h=e=>{const b=e.target.closest("[data-ask]");if(!b)return;dg.removeEventListener("click",h);res(+b.dataset.ask);dg.close()};
-  dg.addEventListener("click",h);dg.addEventListener("close",()=>{dg.removeEventListener("click",h);res(-1)},{once:true});dg.showModal();dg.querySelector("[data-ask]:last-child")?.focus()});
+ return new Promise(res=>{let done=false;
+  const fin=(v,keep)=>{if(done)return;done=true;if(askEnd===fin)askEnd=null;dg.removeEventListener("click",h);dg.removeEventListener("close",cl);res(v);if(!keep&&dg.open)dg.close()};
+  const h=e=>{const b=e.target.closest("[data-ask]");if(b)fin(+b.dataset.ask)},cl=()=>fin(-1);
+  askEnd=fin;dg.addEventListener("click",h);dg.addEventListener("close",cl);if(!dg.open)dg.showModal();dg.querySelector("[data-ask]:last-child")?.focus()});
 }
 /* 계약 후 연동 계정(3단계 카드)을 열지 묻는다. moved = 방금 3단계로 옮긴 참 */
 async function askP3(id,moved){
@@ -659,14 +673,15 @@ function obCardHTML(cid,d,c,showCust){
  const key=cid+"|"+c.cid,open=!!obOpen[key],s=c.st.s||"todo",miss=s==="ok"?[]:missOf(c),ck=c.st.checks||{};
  const acc=d.acc||{},sheet=/^https:\/\//.test(d.sheet||"")?d.sheet:"";
  const val=r=>{const it=itemOf(c,r);
+  if(sameAcc(c,r))return `<span class="x">같은 계정</span>`;
   if(r.k==="pw"){if(!filled(it))return `<span class="x">아직</span>`;const n=acc.rows?.[c.cid+"|"+(r.s||"")+"|"+r.l];
-   return sheet?`<a href="${esc(sheet+(acc.gid!=null&&n?`#gid=${acc.gid}&range=F${n}`:""))}" target="_blank" rel="noopener">받음 · 시트에서 보기${n?` · ${n}줄`:""} ↗</a>`:`<span class="st s-d">받음</span> <span class="x">값은 시트 「계정」 탭에서만 봅니다</span>`}
+   return sheet?`<a href="${esc(sheet+(acc.gid!=null&&n?`#gid=${acc.gid}&range=F${n}`:""))}" target="_blank" rel="noopener">받음 · 시트에서 보기${n?` · ${+n}줄`:""} ↗</a>`:`<span class="st s-d">받음</span> <span class="x">값은 시트 「계정」 탭에서만 봅니다</span>`}
   if(r.k==="check")return filled(it)?"했어요":`<span class="x">아직</span>`;
   return filled(it)?esc(it.v):`<span class="x">아직</span>`};
  const conds=Object.entries(c.st.conds||{}).filter(([,v])=>v);
  const rf=obRedo&&obRedo.cid===cid&&obRedo.card===c.cid?obRedo:null;
  const both=ck.login==="ok"&&ck.perm==="ok";
- const chkSeg=(f,opts)=>`<div class="seg" role="group" aria-label="${f==="login"?"로그인 확인":"권한 확인"}">${opts.map(([v,l])=>`<button type="button" class="${(ck[f]||"")===v?"on":""}" aria-pressed="${(ck[f]||"")===v}" data-obchk="${esc(key)}|${f}|${v}">${l}</button>`).join("")}</div>`;
+ const chkSeg=(f,opts)=>`<div class="seg" role="group" aria-label="${f==="login"?"로그인 확인":"권한 확인"}">${opts.map(([v,l])=>`<button type="button" class="${(ck[f]||"")===v?"on":""}" aria-pressed="${(ck[f]||"")===v}" data-obchk="${esc(key)}|${f}|${v}"${s==="ok"?" disabled":""}>${l}</button>`).join("")}</div>`;
  const chks=s==="todo"?"":`<div class="obact" style="margin-top:10px"><span class="src">로그인</span>${chkSeg("login",[["","확인 전"],["ok","열림"],["no","안 열림"]])}<span class="src">권한</span>${chkSeg("perm",[["","확인 전"],["ok","맞음"],["no","부족함"]])}</div>`;
  const okBtn=`<button type="button" class="btn" data-obok="${esc(key)}"${both?"":" disabled"}>확인됨</button>${both?"":`<span class="src">로그인 · 권한을 둘 다 확인하면 눌립니다</span>`}`;
  const acts=rf?"":s==="sent"?`${okBtn}<button type="button" class="btn ghost" data-obredo="${esc(key)}">다시 요청…</button>`
@@ -695,7 +710,7 @@ function p3TileHTML(id){
 /* 상세판 「현황」 탭 맨 위: 숫자 요약 + 탭으로 가는 단추 */
 function obSumHTML(id){
  const c=custs[id],r=obRow(id),d=obDoc(id),lk=obLink(id);
- return `<div class="sec box"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>연동 준비</h3><span class="src">연동 준비 이름: ${esc(r.name)} · 마지막 변경 ${esc(r.updated||"")}</span>${d?`<span style="margin-left:auto">${qaBadges(d)}</span>`:""}</div>
+ return `<div class="sec box"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>연동 준비</h3><span class="src">연동 준비 이름: ${esc(r.name)} · 마지막 변경 ${esc(obUpd(r.updated))}</span>${d?`<span style="margin-left:auto">${qaBadges(d)}</span>`:""}</div>
  ${obDoneHTML(id)}
  <div class="obgrid">
   <div class="obn"><b>${obGot(r)}/${+r.total||0}</b><span>받음 / 전체 카드</span></div>
@@ -747,7 +762,7 @@ function obQaListHTML(d){
 }
 function obQaTab(id){
  const d=obDoc(id);if(!d)return obWaitHTML(id);
- const a=d.answers||{},cat=OBM.cat||[],ch={};
+ const a=d.answers||{},cat=OBM.cat||[],ch=Object.create(null);
  for(const k of Object.keys(a)){const m=/^ch\.([^.]+)\.(use|want|pri|vol|name)$/.exec(k);if(m)(ch[m[1]]=ch[m[1]]||{})[m[2]]=a[k]}
  const chName=p=>ch[p].name||((cat.find(r=>r[0]===`ch.${p}.use`)||[])[2]||p).split(" — ")[0];
  const chs=Object.keys(ch).sort((x,y)=>(ch[y].want==="1")-(ch[x].want==="1")||(priOf(d,x)||9)-(priOf(d,y)||9));
@@ -770,7 +785,7 @@ function obSetTab(id){
    <dl class="kv" style="grid-template-columns:7em minmax(0,1fr)"><dt>링크</dt><dd class="src">${lk?esc(lk.replace(/#t=.*/,"#t=…")):"주소 없음"}${c.noname?` <span class="nn">이름 없는 주소</span>`:""}</dd>
    <dt>로그인 아이디</dt><dd>${lg.id?esc(lg.id):`<span class="x">안 걸림 — 링크만으로 열림</span>`}</dd>
    <dt>비밀번호</dt><dd>${lg.id?(obPw?esc(lg.pw||""):"••••••")+` <button type="button" class="chip" data-obpw>${obPw?"가리기":"보기"}</button>`:`<span class="x">-</span>`}</dd>
-   <dt>오픈 예정일</dt><dd><input type="date" id="obSopen" value="${esc(d.open||"")}" aria-label="오픈 예정일" style="border:1px solid var(--line);border-radius:8px;padding:4px 8px"></dd></dl>
+   <dt>오픈 예정일</dt><dd><input type="date" id="obSopen" value="${esc(obOpenOf(d))}" aria-label="오픈 예정일" style="border:1px solid var(--line);border-radius:8px;padding:4px 8px"></dd></dl>
    <div class="obact" style="margin-top:12px">${lk?`<button type="button" class="btn" data-obcopyall="${esc(id)}">링크 · 아이디 · 비밀번호 한 번에 복사</button><button type="button" class="btn ghost" data-obcopy="${esc(id)}">링크만 복사</button>`:""}</div></div>
   <div class="box"><h3>서비스 · 계약 후 계정</h3>
    <div class="obck" style="margin:6px 0 10px">${OBSV.map(([k,l])=>`<label><input type="checkbox" data-obsvcset="${esc(id)}:${k}"${svcOnD(d,k)?" checked":""}> ${l}</label>`).join("")}</div>
@@ -783,7 +798,7 @@ function obSetTab(id){
   ${svcOnD(d,"zt")?`<div class="box"><h3>이관 스킬에 넘길 값</h3>
    <div style="display:grid;gap:10px"><label class="obfl">확정한 전환 일시<input type="datetime-local" id="obSmigcut" value="${esc(cut)}"></label>
    <label class="obfl">초대받은 채널톡 채널 이름<input id="obSmigct" maxlength="80" value="${esc(mig.ct||"")}"></label>
-   <label class="obfl">영문 이름 (slug)<input id="obSslug" maxlength="40" value="${esc(d.slug||"")}" autocapitalize="none" spellcheck="false"></label></div>
+   <label class="obfl">영문 이름 (slug)<input id="obSslug" maxlength="40" value="${esc(obSlugOf(d))}" autocapitalize="none" spellcheck="false"></label></div>
    <div class="obact" style="margin-top:12px"><button type="button" class="btn" data-obmig="${esc(id)}">저장</button><button type="button" class="btn ghost" data-obreview="${esc(id)}">데이터 검토 시트 만들기</button></div>
    <p class="tip" style="margin-top:8px">저장한 뒤 「데이터 검토 시트 만들기」를 눌러야 엑셀 「이관 스킬 입력」 탭에 들어갑니다.</p></div>`
   :`<div class="box"><h3>데이터 검토 시트</h3><p class="tip">고객사가 저장하면 1분 뒤 저절로 만들어집니다. 지금 바로 만들 수도 있습니다.</p><div class="obact" style="margin-top:10px"><button type="button" class="btn ghost" data-obreview="${esc(id)}">데이터 검토 시트 만들기</button></div></div>`}
@@ -813,7 +828,7 @@ function renderOb(){
   <td><div style="display:flex;gap:8px;align-items:center"><span class="n" style="min-width:3.2em">${obGot(r)}/${+r.total||0}</span>${bar(r)}</div></td>
   <td class="n">${+r.sent?`<span class="st s-w">${+r.sent}</span>`:"0"}</td><td class="n">${+r.redo?`<span class="st s-b">${+r.redo}</span>`:"0"}</td>
   <td>${p3On(id)?`<span class="st s-d">열림</span>`:`<span class="st ${st===3?"s-b":"s-t"}">닫힘</span>${st===3?` <button type="button" class="chip" data-obp3="${esc(id)}">열기</button>`:""}`}</td>
-  <td class="src">${esc((r.updated||"").slice(5))}</td><td><button type="button" class="chip" data-obcopy="${esc(id)}">링크 복사</button></td></tr>`};
+  <td class="src">${esc(obUpd(r.updated))}</td><td><button type="button" class="chip" data-obcopy="${esc(id)}">링크 복사</button></td></tr>`};
  v.innerHTML=`
  <div class="obgrid" style="margin-top:0">
   <div class="obn${inbox.length?" warn":""}"><b>${inbox.length}</b><span>확인할 것 (고객이 보낸 계정)</span></div>
@@ -882,13 +897,14 @@ async function acGo(btn){
  if(ax&&!ids.brand)return say("브랜드 국가를 두 글자로 적어 주세요 (예: KR).");
  const id=ids.board&&!custs[ids.board]&&!["board","cal","ob"].includes(ids.board)?ids.board:"c"+Date.now().toString(36);
  const svc={},lines={};
- for(const [k] of OB_SVC)if($("#acSvc-"+k).checked){if(PB[k]?.order?.length)lines[k]=PB[k].order.map(n=>({n,s:"t",t:""}));else svc[k]="범위 미정"}
+ for(const [k] of OB_SVC)if($("#acSvc-"+k).checked){svc[k]="범위 미정";if(PB[k]?.order?.length)lines[k]=PB[k].order.map(n=>({n,s:"t",t:""}))}
  if(PB.bill?.order?.length)lines.bill=PB.bill.order.map(n=>({n,s:"t",t:""}));
  const doc={name,ord:Math.max(0,...custIds().map(c=>+custs[c].ord||0))+1,stage:+acVal("acStage")||1,flag:"",co:name,brands:brand,entity:acVal("acEntity"),noname:cs,client:acVal("acClient"),talk,ours:"용석",
   svc,cond:"",sched:[],recv:[],notes:[],dec:[],lines,links:[],chk:{},log:[{at:stamp(),m:"운영 보드에서 고객사 더함"}],created:TODAY,updatedAt:new Date().toISOString()};
  if(ax)doc.ax={state:"wait",at:stamp(),rows:[{id:ids.cust,korean:name,kind:"고객사",parent:"b_csai"},{id:ids.brand,korean:brand,kind:"브랜드",parent:ids.cust,country:ids.cc,name:ids.ben}],...(talk?(/^C[0-9A-Z]{8,}$/.test(talk)?{slack:talk}:{kakao:talk}):{})};
  btn.disabled=true;
- try{await db.doc("customers/"+id).set(doc)}catch(err){btn.disabled=false;return say("더하지 못했습니다("+(err?.code||"오류")+")")}
+ try{await db.collection("customers").add(doc,id)}   // set 이 아니라 add — 그사이 같은 id 가 생겼으면 뒷단이 거절한다(덮어쓰지 않음)
+ catch(err){btn.disabled=false;return say(err?.code==="already-exists"?"같은 영문 이름의 고객사가 방금 생겼습니다. 화면을 새로 고쳐 확인해 주세요.":"더하지 못했습니다("+(err?.code||"오류")+")")}
  const ob=$("#acOb").checked;$("#addc").close();toast(`「${name}」 — ${doc.stage}단계에 더했습니다.${ax?" ax brands 는 등록 대기로 남겼습니다.":""}`);
  if(ob&&OB?.on)obMkOpen(id);else location.hash="c-"+id;
 }
@@ -1083,8 +1099,9 @@ function renderCust(id){
 
 function route(){
  const h=location.hash.replace("#","");
- const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#vOb").hidden=v!=="ob";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal");$("#tabOb").classList.toggle("on",v==="ob")};
- if(h.startsWith("c-")){const [nv,tb]=decodeURIComponent(h.slice(2)).split("/");const nt=["cards","qa","set"].includes(tb)?tb:"main";const moved=nv!==view;if(moved){sel=null;obRedo=null;obQ=""}
+ const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#vOb").hidden=v!=="ob";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal");$("#tabOb").classList.toggle("on",v==="ob");
+  if(v!=="ob")$("#vOb").innerHTML="";if(v!=="cust")$("#vCust").innerHTML=""};   // 숨은 화면에 같은 id 의 폼이 남지 않게
+ if(h.startsWith("c-")){let dec;try{dec=decodeURIComponent(h.slice(2))}catch(err){dec=h.slice(2)}const [nv,tb]=dec.split("/");const nt=["cards","qa","set"].includes(tb)?tb:"main";const moved=nv!==view;if(moved){sel=null;obRedo=null;obQ="";obPw=false}
   view=nv;ctab=nt;show("cust");$("#pick").value=view;if(ready.c)renderCust(view);if(moved)window.scrollTo(0,0)}
  else if(h==="ob"){view="ob";show("ob");$("#pick").value="";renderOb()}
  else if(h==="cal"){view="cal";show("cal");$("#pick").value="";renderCal()}
@@ -1092,7 +1109,9 @@ function route(){
 }
 function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");obBadge();if(view==="board")renderBoard();else if(view==="cal")renderCal();else{
  const a=document.activeElement,fid=a&&a.id&&/^ob[FRSQ]/.test(a.id)?a.id:"",ss=fid?a.selectionStart:null;   // 폼에 적는 중이면 다시 그린 뒤 그 칸으로
+ const keep={};for(const n of document.querySelectorAll("#obSmigcut,#obSmigct,#obSslug,#obPick"))if(n.value!==(n.tagName==="SELECT"?"":n.defaultValue))keep[n.id]=n.value;   // 저장 전인 값
  if(view==="ob")renderOb();else{renderCust(view);fillPickers();$("#pick").value=view}
+ for(const k in keep){const n=document.getElementById(k);if(n)n.value=keep[k]}
  if(fid){const n=document.getElementById(fid);if(n){n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(err){}}}}}
 
 document.addEventListener("click",async e=>{
@@ -1145,9 +1164,9 @@ document.addEventListener("click",async e=>{
  const t=e.target,K=s=>{const i=s.indexOf("|");return [s.slice(0,i),s.slice(i+1)]};
  const fs=t.closest("[data-obflset]");if(fs){obFl={s:fs.dataset.obflset,ph:"all",pri:"all"};return}   // 링크는 그대로 따라간다
  const fl=t.closest("[data-obfl]");if(fl){const [g,v]=fl.dataset.obfl.split(":");obFl[g]=v;rerender();return}
- const ck=t.closest("[data-obchk]");if(ck){const [cid,rest]=K(ck.dataset.obchk),[card,f,v]=rest.split("|");ck.disabled=true;await obSave(cid,{status:{[card]:{checks:{[f]:v}}}});return}
- const ok=t.closest("[data-obok]");if(ok){const [cid,card]=K(ok.dataset.obok);ok.disabled=true;await obSave(cid,{status:{[card]:{s:"ok",okAt:Date.now()}}},"확인됨으로 바꿨습니다.");return}
- const un=t.closest("[data-obun]");if(un){const [cid,card]=K(un.dataset.obun);un.disabled=true;await obSave(cid,{status:{[card]:{s:"sent",okAt:null}}},"확인 대기로 되돌렸습니다.");return}
+ const ck=t.closest("[data-obchk]");if(ck){const [cid,rest]=K(ck.dataset.obchk),[card,f,v]=rest.split("|");ck.disabled=true;if(!await obSave(cid,{status:{[card]:{checks:{[f]:v}}}}))ck.disabled=false;return}
+ const ok=t.closest("[data-obok]");if(ok){const [cid,card]=K(ok.dataset.obok);ok.disabled=true;if(!await obSave(cid,{status:{[card]:{s:"ok",okAt:Date.now()}}},"확인됨으로 바꿨습니다."))ok.disabled=false;return}
+ const un=t.closest("[data-obun]");if(un){const [cid,card]=K(un.dataset.obun);un.disabled=true;if(!await obSave(cid,{status:{[card]:{s:"sent",okAt:null}}},"되돌렸습니다."))un.disabled=false;return}
  const rd=t.closest("[data-obredo]");if(rd){const [cid,card]=K(rd.dataset.obredo);obRedo={cid,card,got:"",why:"",ask:""};obOpen[rd.dataset.obredo]=true;rerender();$("#obRgot")?.focus();return}
  if(t.closest("[data-obredox]")){obRedo=null;rerender();return}
  const rg=t.closest("[data-obredogo]");if(rg&&obRedo){const {cid,card,got,why,ask:as}=obRedo;
@@ -1158,7 +1177,7 @@ document.addEventListener("click",async e=>{
  const mk=t.closest("[data-obmknav]");if(mk){obMkOpen(mk.dataset.obmknav);return}
  const mg=t.closest("[data-obmig]");if(mg){const id=mg.dataset.obmig;mg.disabled=true;if(!await obSave(id,{mig:{cut:($("#obSmigcut")?.value||"").replace("T"," "),ct:($("#obSmigct")?.value||"").trim()},slug:($("#obSslug")?.value||"").trim().toLowerCase()},"이관 스킬에 넘길 값을 저장했습니다."))mg.disabled=false;return}
  const rv=t.closest("[data-obreview]");if(rv&&window.opsObReview){rv.disabled=true;const was=rv.textContent;rv.textContent="만드는 중…";
-  try{const j=await window.opsObReview(obId(rv.dataset.obreview));toast(`데이터 검토 시트를 ${(j.urls||[]).length}곳에 올렸습니다.`)}catch(err){toast("만들지 못했습니다("+(err?.code||"오류")+")",true)}rv.disabled=false;rv.textContent=was;return}
+  try{const j=await window.opsObReview(obId(rv.dataset.obreview));const n=(j.urls||[]).length,ms=(j.missing||[]).length;toast(n?`데이터 검토 시트를 ${n}곳에 올렸습니다.${ms?` 양식에서 자리를 못 찾은 것 ${ms}개.`:""}`:"데이터 검토 시트가 올라가지 않았습니다(올린 곳 0).",!n)}catch(err){toast("만들지 못했습니다("+(err?.code||"오류")+")",true)}rv.disabled=false;rv.textContent=was;return}
  if(t.closest("[data-obpw]")){obPw=!obPw;rerender();return}
  const ca=t.closest("[data-obcopyall]");if(ca){const id=ca.dataset.obcopyall,d=obDoc(id),lg=d?.login||{},u=obLink(id);if(!u)return;
   const txt=`연동 준비 페이지입니다.\n${u}`+(lg.id?`\n아이디 ${lg.id} / 비밀번호 ${lg.pw||""}`:"");try{await navigator.clipboard.writeText(txt);toast("링크 · 아이디 · 비밀번호를 복사했습니다.")}catch(err){window.prompt("복사해 주세요",txt)}return}
@@ -1169,9 +1188,10 @@ document.addEventListener("input",e=>{const t=e.target;
  if(obRedo&&t.id==="obRgot")obRedo.got=t.value;else if(obRedo&&t.id==="obRwhy")obRedo.why=t.value;else if(obRedo&&t.id==="obRask")obRedo.ask=t.value;
  else if(t.id==="obQ"){obQ=t.value;const d=obDoc(view),l=$("#obQlist");if(d&&l)l.innerHTML=obQaListHTML(d)}});
 document.addEventListener("change",async e=>{const t=e.target;
- if(t.dataset&&t.dataset.obsvcset){const [id,k]=t.dataset.obsvcset.split(":");t.disabled=true;if(!await obSave(id,{svc:{[k]:t.checked?"on":"off"}},`${OBSV.find(x=>x[0]===k)[1]} — ${t.checked?"켰습니다":"껐습니다"}.`)){t.checked=!t.checked;t.disabled=false}return}
- if(t.id==="obSplain"){t.disabled=true;if(!await obSave(view,{plain:t.checked},t.checked?"이름 없는 주소로 나가게 했습니다.":"회사 주소로 나가게 했습니다.")){t.checked=!t.checked;t.disabled=false}return}
- if(t.id==="obSopen"&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){await obSave(view,{open:t.value},"오픈 예정일을 바꿨습니다.");return}});
+ if(t.dataset&&t.dataset.obsvcset){const [id,k]=t.dataset.obsvcset.split(":");t.disabled=true;const on=t.checked;if(!await obSave(id,d=>({svc:Object.fromEntries(OBSV.map(([x])=>[x,(x===k?on:svcOnD(d,x))?"on":"off"]))}),`${OBSV.find(x=>x[0]===k)[1]} — ${t.checked?"켰습니다":"껐습니다"}.`)){t.checked=!t.checked;t.disabled=false}return}
+ if(t.id==="obSplain"){t.disabled=true;const id=view,on=t.checked;if(!await obSave(id,{plain:on},on?"이름 없는 주소로 나가게 했습니다.":"회사 주소로 나가게 했습니다.")){t.checked=!on;t.disabled=false}else if(!!custs[id]?.noname!==on)await saveCust(id,{noname:on});return}
+ if(t.id==="obSopen"){const d=obDoc(view);   /* 비우기는 여기서 안 한다(고객사 답 co.open 을 지우게 되므로) — 되돌린다 */
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.value)||!await obSave(view,{open:t.value},"오픈 예정일을 바꿨습니다."))t.value=obOpenOf(d);return}});
 document.addEventListener("toggle",e=>{const t=e.target;if(t.classList?.contains("qsec")&&!obQ.trim()){if(t.open)obSec.add(t.dataset.sec);else obSec.delete(t.dataset.sec)}},true);
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches?.(".ccard"))location.hash="c-"+e.target.dataset.go;
  if((e.key==="Enter"||e.key===" ")&&e.target.matches?.(".obch")){e.preventDefault();const k=e.target.dataset.obopen;obOpen[k]=!obOpen[k];rerender();document.querySelector(`[data-obopen="${CSS.escape(k)}"]`)?.focus()}});

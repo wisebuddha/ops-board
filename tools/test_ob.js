@@ -146,4 +146,24 @@ t("아직 안 보낸 카드(status 없음)도 다시 요청할 수 있고 다른
   assert.strictEqual(d.status["ss-invite"].s, "redo"); assert.deepStrictEqual(d.status["ez-login"], before.status["ez-login"]);
 });
 
+t("보낸 적 없는 카드의 다시 요청을 거두면 할 일로 돌아간다(확인 대기 아님)", () => {
+  const before = get();
+  ops.obPut_({ id: ID, data: { rev: before.rev, status: { "ss-invite": { s: "sent", okAt: null } } } }, "a@x");
+  const d = get();
+  assert.strictEqual((d.status["ss-invite"] || { s: "todo" }).s, "todo");
+});
+
+t("오픈 예정일 · 영문 이름은 답(co.open · brand.1.slug)도 같이 고치고 다른 답은 그대로", () => {
+  const before = get();
+  ops.obPut_({ id: ID, data: { rev: before.rev, open: "2027-02-03", slug: "Acme-KR" } }, "a@x");
+  const d = get(), a0 = Object.assign({}, before.answers || {}), a1 = Object.assign({}, d.answers || {});
+  assert.strictEqual(d.open, "2027-02-03"); assert.strictEqual(d.slug, "acme-kr");
+  assert.strictEqual(a1["co.open"], "2027-02-03"); assert.strictEqual(a1["brand.1.slug"], "acme-kr");
+  ["co.open", "brand.1.slug"].forEach((k) => { delete a0[k]; delete a1[k]; });
+  assert.deepStrictEqual(a1, a0);
+  const r2 = get().rev;
+  ops.obPut_({ id: ID, data: { rev: r2, open: "" } }, "a@x");   // 비우기는 받지 않는다
+  assert.strictEqual(get().open, "2027-02-03");
+});
+
 console.log(n + "개 모두 통과, 기록 " + logs.length + "줄");
