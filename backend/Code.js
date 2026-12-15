@@ -13,13 +13,15 @@
  * 이 프로젝트의 스크립트 속성에만 둔다(코드 · 공개 저장소 · 운영 보드 시트에 없음). 설치는 obSetup 위 설명.
  * op:"obnew" — 연동 준비 페이지를 새로 만들고(create + 로그인 걸기, 서비스 · 연동할 곳 · 이름 숨김은 put) 그 id 를
  * 고객사 문서 ob.id 로 잇는다. 같은 이름이 연동 준비에 이미 있거나 이미 이어진 고객사면 만들지 않는다.
+ * op:"obdocs" · "obput" · "obreview" (12/15) — 운영 보드 안에서 계정 카드 · 질문 답을 보고, 확인됨 · 다시 요청 ·
+ * 계약 후 계정 열기 · 서비스 · 이관 값을 고친다. 연동 준비 get · put · review 를 대신 부른다. 설명은 obDocs_ 위.
  */
 
 // 화면 쪽 구글 로그인용 클라이언트 ID (구글 클라우드 콘솔에서 만든 것). 비밀 아님
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-10.2";
+var VERSION = "2026-12-15.1";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -66,6 +68,9 @@ function doPost(e) {
       case "write": return json_(write_(req.ops || [], who));
       case "ob": return json_(ob_(req.fresh === true));
       case "obnew": return json_(obNew_(req, who));
+      case "obdocs": return json_(obDocs_());
+      case "obput": return json_(obPut_(req, who));
+      case "obreview": return json_(obReview_(req, who));
       default: return json_({ ok: false, code: "bad-op" });
     }
   } catch (err) {
@@ -323,7 +328,7 @@ function obNew_(req, who) {
   ["zt", "phone", "ai"].forEach(function (k) { if (rawSvc[k] === "on" || rawSvc[k] === "off") svc[k] = rawSvc[k]; });
   var sel = [];
   (Array.isArray(d.selected) ? d.selected : []).forEach(function (x) { if (typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x) && sel.indexOf(x) < 0 && sel.length < 120) sel.push(x); });
-  var plain = d.plain === true;
+  var plain = d.plain === true, p3 = d.p3 === true;   // p3 = 계약 후 연동 계정도 바로 열기(계약이 끝난 고객사)
 
   // 같은 고객사를 두 번 만들지 않게: 잠근 채로 「이미 이었는지 · 같은 이름이 있는지」를 보고 만든다
   var made, lock = LockService.getScriptLock();
@@ -347,9 +352,11 @@ function obNew_(req, who) {
 
   // 서비스 · 연동할 곳 · 이름 숨김은 내부 put 으로(만든 직후라 rev 1). 안 되면 만든 것은 그대로 두고 알려 준다
   var warn = "";
-  if (Object.keys(svc).length || sel.length || plain) {
+  if (Object.keys(svc).length || sel.length || plain || p3) {
     try {
-      var pj = obCall_({ op: "put", id: made.id, data: { rev: 1, name: name, open: open, due: "", slug: "", plain: plain, selected: sel, svc: svc } });
+      var pd = { rev: 1, name: name, open: open, due: "", slug: "", plain: plain, selected: sel, svc: svc };
+      if (p3) pd.phase3 = { open: true };
+      var pj = obCall_({ op: "put", id: made.id, data: pd });
       if (pj.code !== 200) warn = "서비스 · 연동할 곳 · 이름 숨김을 넣지 못했습니다(" + pj.code + "). 연동 준비 화면에서 정해 주세요";
     } catch (e) { warn = "서비스 · 연동할 곳 · 이름 숨김을 넣지 못했습니다. 연동 준비 화면에서 정해 주세요"; }
   }
@@ -360,6 +367,127 @@ function obNew_(req, who) {
     fail_("ob-link", "연동 준비 페이지는 만들었지만(「" + name + "」) 운영 보드에 잇지 못했습니다. 상세판 「잇기」에서 골라 주세요");
   }
   return { ok: true, id: made.id, loginId: made.loginId || u, pwSame: !p, warn: warn, rev: w.rev };
+}
+
+/* ---------- 연동 준비 문서 보기 · 고치기 (12/15) ----------
+ * 운영 보드 고객사 문서에 ob.id 로 이어진 연동 준비 페이지만 다룬다(이어지지 않은 id 는 거절).
+ * obdocs  이어진 페이지의 내부용 문서를 한꺼번에 받아 준다(연동 준비 get 을 나란히). 「건넬 값」(values)은 빼고 준다.
+ *         비밀 값(받은 비밀번호 · 키)은 연동 준비 뒷단이 애초에 주지 않는다 — 문서엔 {done:true, secret:true} 뿐.
+ * obput   {id, data:{rev, status?, phase3?, svc?, mig?, open?, slug?, plain?}} — 보낸 칸만 고친다.
+ *         연동 준비 put 은 name · open · due · slug · plain 을 안 보내면 비우고, status 는 보낸 카드를 통째로 바꾸므로
+ *         여기서 최신 문서를 받아(get) 합친 뒤 보낸다. 카드에서 고칠 수 있는 것은 s · okAt · checks 뿐(받은 값은 건드리지 않는다).
+ *         규칙은 내부 화면과 같다: 확인됨은 로그인 · 권한 둘 다 ok 일 때만, 다시 요청은 받은 것 · 안 된 이유 · 부탁할 것을 다 적었을 때만.
+ * obreview {id} — 데이터 검토 시트를 바로 만든다(연동 준비 review).
+ * 연동 준비 뒷단 계약: 계약.md 1장(get · put) · 2장(status 규칙) · 7장(review) · 8장(phase3) · 10장(svc) · 14장(mig)
+ */
+var OB_ID_RE = /^[0-9a-f]{12}$/;
+
+function obLinked_() {
+  var all = readAll_(), ids = [];
+  for (var p in all) {
+    if (p.indexOf("customers/") !== 0) continue;
+    var ob = all[p].data.ob, id = isObj_(ob) ? String(ob.id || "") : "";
+    if (OB_ID_RE.test(id) && ids.indexOf(id) < 0) ids.push(id);
+  }
+  return ids;
+}
+
+function obSlim_(doc) { var o = {}; for (var k in doc) if (k !== "values") o[k] = doc[k]; return o; }
+
+function obRow_(doc) {
+  var cards = isObj_(doc.cards) ? Object.keys(doc.cards) : [], st = isObj_(doc.status) ? doc.status : {};
+  function n(s) { return cards.filter(function (c) { return isObj_(st[c]) && st[c].s === s; }).length; }
+  return { id: doc.id, name: doc.name, token: doc.token, updated: doc.updated || doc.created || "", total: cards.length, sent: n("sent"), ok: n("ok"), redo: n("redo"),
+    qa: isObj_(doc.qa) && doc.qa.s === "sent" ? "sent" : "todo", answered: isObj_(doc.answers) ? Object.keys(doc.answers).length : 0, phase3: isObj_(doc.phase3) && doc.phase3.open === true };
+}
+
+function obDocs_() {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty("OB_URL"), key = props.getProperty("OB_KEY");
+  if (!url || !key) return { ok: true, on: false, docs: {} };
+  var ids = obLinked_().slice(0, 20), docs = {}, miss = [];
+  if (ids.length) {
+    var rs = UrlFetchApp.fetchAll(ids.map(function (id) {
+      return { url: url, method: "post", contentType: "text/plain;charset=utf-8", payload: JSON.stringify({ op: "get", k: key, id: id }), muteHttpExceptions: true, followRedirects: true };
+    }));
+    rs.forEach(function (r, i) {
+      var j;
+      try { j = JSON.parse(r.getContentText()); } catch (e) { j = null; }
+      if (j && j.code === 200 && isObj_(j.body)) docs[ids[i]] = obSlim_(j.body);
+      else miss.push(ids[i] + ":" + (j && typeof j.code === "number" ? j.code : r.getResponseCode()));
+    });
+    if (miss.length === ids.length) fail_("ob-unreachable", "연동 준비 문서를 받지 못했습니다(" + miss.join(", ") + ")");
+  }
+  return { ok: true, on: true, at: new Date().toISOString(), docs: docs, miss: miss };
+}
+
+/* 최신 문서(doc)와 화면이 보낸 것(d)으로 연동 준비 put 에 보낼 data 를 만든다. 시험하기 쉽게 따로 뗐다(부르는 것 없음) */
+function obPutData_(doc, d, who) {
+  var out = { rev: doc.rev, name: doc.name, open: String(doc.open || ""), due: String(doc.due || ""), slug: String(doc.slug || ""), plain: doc.plain === true };
+  if (typeof d.open === "string") out.open = /^\d{4}-\d{2}-\d{2}$/.test(d.open) ? d.open : "";
+  if (typeof d.slug === "string") out.slug = d.slug.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+  if (typeof d.plain === "boolean") out.plain = d.plain;
+  ["phase3", "svc", "mig"].forEach(function (k) {
+    if (isObj_(d[k])) out[k] = Object.assign({}, isObj_(doc[k]) ? doc[k] : {}, d[k]);
+  });
+  if (isObj_(d.status)) {
+    var cids = Object.keys(d.status);
+    if (cids.length > 20) fail_("bad-request", "한 번에 고칠 카드가 너무 많습니다");
+    out.status = {};
+    var by = String(who || "").split("@")[0].slice(0, 40);
+    cids.forEach(function (cid) {
+      var patch = d.status[cid];
+      var cur = isObj_(doc.status) && Object.prototype.hasOwnProperty.call(doc.status, cid) && isObj_(doc.status[cid]) ? doc.status[cid] : null;
+      var known = cur || (isObj_(doc.cards) && Object.prototype.hasOwnProperty.call(doc.cards, cid));
+      if (!isObj_(patch) || !known) fail_("bad-request", "이 고객사에 없는 카드입니다: " + String(cid).slice(0, 60));
+      var next = Object.assign({ s: "todo", items: {}, conds: {}, byBrand: {} }, cur || {});   // 받은 값 · 조건 · 기능 · 보낸 때는 그대로
+      var ck = Object.assign({}, isObj_(next.checks) ? next.checks : {});
+      if (isObj_(patch.checks)) {
+        ["login", "perm", "got", "why", "ask", "at"].forEach(function (k) { if (typeof patch.checks[k] === "string") ck[k] = patch.checks[k].slice(0, 400); });
+        ck.by = by;
+      }
+      if (patch.s !== undefined) {
+        if (["sent", "ok", "redo"].indexOf(patch.s) < 0) fail_("bad-request", "모르는 상태입니다");
+        if (patch.s === "ok" && (ck.login !== "ok" || ck.perm !== "ok")) fail_("ob-rule", "로그인과 권한을 먼저 확인해 주세요");
+        if (patch.s === "redo" && !(ck.got && ck.why && ck.ask)) fail_("ob-rule", "받은 것 · 안 된 이유 · 부탁할 것을 모두 적어 주세요");
+        next.s = patch.s;
+        next.okAt = patch.s === "ok" ? (typeof patch.okAt === "number" ? patch.okAt : Date.now()) : null;
+        ck.by = by;
+      }
+      next.checks = ck;
+      out.status[cid] = next;
+    });
+  }
+  return out;
+}
+
+function obPut_(req, who) {
+  var id = String(req.id || ""), d = isObj_(req.data) ? req.data : {};
+  if (!OB_ID_RE.test(id) || obLinked_().indexOf(id) < 0) fail_("ob-not-linked", "운영 보드 고객사와 이어진 연동 준비 페이지가 아닙니다");
+  var g = obCall_({ op: "get", id: id });
+  if (g.code !== 200 || !isObj_(g.body)) obFail_(g, "연동 준비 문서를 받지 못했습니다");
+  var doc = g.body;
+  if (typeof d.rev !== "number" || d.rev !== doc.rev) fail_("conflict", "그사이 연동 준비 문서가 바뀌었습니다");
+  var data = obPutData_(doc, d, who);
+  var p = obCall_({ op: "put", id: id, data: data });
+  if (p.code === 409) fail_("conflict", "그사이 연동 준비 문서가 바뀌었습니다");
+  if (p.code !== 200) obFail_(p, "연동 준비에 저장하지 못했습니다");
+  CacheService.getScriptCache().remove("ob");
+  log_(who, "obput", id + " " + Object.keys(d).filter(function (k) { return k !== "rev" && k !== "status"; }).concat(data.status ? Object.keys(data.status).map(function (c) { return c + "=" + data.status[c].s; }) : []).join(" "));
+  // 저장된 모습을 다시 받아 돌려준다(뒷단이 다듬은 값 그대로). 못 받으면 화면이 다음 새로 고침 때 맞춘다
+  var fresh = null;
+  try { var g2 = obCall_({ op: "get", id: id }); if (g2.code === 200 && isObj_(g2.body)) fresh = g2.body; } catch (e) { }
+  if (!fresh) return { ok: true, rev: p.body && p.body.rev, stale: true };
+  return { ok: true, doc: obSlim_(fresh), row: obRow_(fresh) };
+}
+
+function obReview_(req, who) {
+  var id = String(req.id || "");
+  if (!OB_ID_RE.test(id) || obLinked_().indexOf(id) < 0) fail_("ob-not-linked", "운영 보드 고객사와 이어진 연동 준비 페이지가 아닙니다");
+  var j = obCall_({ op: "review", id: id });
+  if (j.code !== 200 || !isObj_(j.body)) obFail_(j, "데이터 검토 시트를 만들지 못했습니다");
+  log_(who, "obreview", id);
+  return { ok: true, urls: j.body.urls || [], missing: j.body.missing || [] };
 }
 
 function log_(who, what, path) {

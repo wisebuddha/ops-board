@@ -264,6 +264,44 @@ ul.plain{margin:0;padding-left:18px}ul.plain li{margin:3px 0}
 .lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);margin-top:8px;align-items:center}
 .lg .ev{display:inline-block;width:auto;cursor:default}
 
+/* 연동 준비 통합: 상세판 탭 · 계정 카드 · 질문 답 · 묻는 창 */
+.sample{background:#101828;color:#fff;font-size:13px;padding:7px 0}.sample b{color:#9CC8FF}
+.tcnt{font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;background:var(--line2);color:var(--sub);margin-left:5px}
+.tcnt.warn{background:var(--amb-bg);color:var(--amb)}
+.subtabs{display:flex;gap:2px;flex-wrap:wrap;margin-top:14px;border-bottom:1px solid var(--line)}
+.subtab{padding:10px 14px;text-decoration:none;color:var(--sub);font-weight:600;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;align-items:center}
+.subtab:hover{color:var(--ink)}.subtab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.obc{border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-top:8px}
+.obc.open{border-color:var(--blue);box-shadow:0 4px 12px rgba(15,128,252,.10)}
+.obch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:11px 14px;cursor:pointer;border-radius:12px}
+.obch:hover{background:#FAFBFD}
+.obct{font-weight:700;font-size:15px}
+.obcm{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;color:var(--sub);margin-top:3px}
+.obcb{border-top:1px solid var(--line2);padding:10px 14px 14px}
+.plat{font-size:12px;font-weight:700;color:var(--sub);margin:16px 0 0;letter-spacing:.02em}
+.bdg.p2{background:var(--page);color:var(--sub);border:1px solid var(--line)}.bdg.p3{background:var(--sky);color:var(--blue)}
+.bdg.pri1{background:var(--ink);color:#fff}.bdg.pri2{background:var(--line2);color:var(--sub)}
+.redo{display:grid;gap:8px;margin-top:10px;padding:12px;border-radius:10px;background:var(--red-bg)}
+.redo input{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;background:var(--bg);min-height:36px}
+.prog{height:6px;border-radius:999px;background:var(--line2);overflow:hidden;display:flex;flex:1;min-width:70px;max-width:160px}
+.prog i{display:block;height:100%}.prog .ok{background:var(--grn)}.prog .sent{background:#F5B544}.prog .redo{background:var(--red)}
+.qsec{border-top:1px solid var(--line2)}
+.qsec>summary{cursor:pointer;padding:11px 4px;font-weight:700;font-size:14px;list-style:none;display:flex;gap:6px;align-items:center}
+.qsec>summary::before{content:"▸";color:var(--mute)}.qsec[open]>summary::before{content:"▾"}
+table.qa td:first-child{width:42%;color:var(--sub)}table.qa td{overflow-wrap:anywhere}
+.setg{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+.btn:disabled{opacity:.45;cursor:default}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+dialog.ask{border:0;border-radius:16px;padding:0;max-width:480px;width:calc(100% - 32px);box-shadow:0 20px 50px rgba(16,24,40,.25);color:var(--ink)}
+dialog#addc{max-width:620px}
+.acg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.acg select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;font-weight:400;background:var(--bg);color:var(--ink);min-height:36px}
+dialog.ask::backdrop{background:rgba(16,24,40,.45)}
+.askb{padding:24px 24px 10px}.askb h3{font-size:18px;margin-bottom:10px}.askb p{margin:8px 0;font-size:14px;color:var(--sub)}.askb p b{color:var(--ink)}
+.askf{display:flex;gap:8px;justify-content:flex-end;padding:10px 24px 20px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;z-index:20;box-shadow:0 8px 24px rgba(16,24,40,.25);max-width:calc(100% - 32px)}
+#toast.bad{background:var(--red)}
+
 @media(max-width:1000px){.lanes{grid-template-columns:minmax(0,1fr)}.lanec{min-height:0}.two{grid-template-columns:minmax(0,1fr)}.addf{grid-template-columns:1fr 1fr}.addf input[name=title]{grid-column:1/-1}}
 @media(max-width:700px){header{position:static}.trow{grid-template-columns:22px minmax(0,1fr)}.tside{grid-column:2;justify-content:flex-start}.fl{margin-left:0}nav.tabs{margin-left:0}
 .stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}.stack td:empty{display:none}}
@@ -272,11 +310,13 @@ ul.plain{margin:0;padding-left:18px}ul.plain li{margin:3px 0}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div class="sample" id="sample" hidden><div class="wrap"><b>시험 서버</b> — 이 PC 에서 띄운 화면입니다. 여기서 누르는 것은 이 PC 메모리에만 남고 실제 판 · 고객사 화면에는 가지 않습니다.</div></div>
 <header>
 <div class="wrap top">
  <div class="brand"><span class="logo" aria-hidden="true">운</span><div><h1>운영 보드</h1><div class="asof" id="asof">불러오는 중…</div></div></div>
  <nav class="tabs" aria-label="화면">
   <a class="tab on" id="tabBoard" href="#board">보드</a>
+  <a class="tab" id="tabOb" href="#ob">연동 준비<span class="tcnt warn" id="tabObN" hidden></span></a>
   <a class="tab" id="tabCal" href="#cal">일정</a>
   <select id="pick" aria-label="고객사 상세판 열기"><option value="">고객사 상세판…</option></select>
  </nav>
@@ -314,7 +354,7 @@ ul.plain{margin:0;padding-left:18px}ul.plain li{margin:3px 0}
   <details class="more"><summary>끝낸 일 <span id="cDone"></span></summary><div id="lDone"></div></details>
  </div>
 
- <div class="sech"><h2>고객사 단계</h2><p>담당 7곳 · 카드를 누르면 상세판, 오른쪽 위에서 단계를 바꿉니다.</p></div>
+ <div class="sech"><h2>고객사 단계</h2><p>카드를 누르면 상세판, 오른쪽 위에서 단계를 바꿉니다.</p><button type="button" class="btn ghost" style="margin-left:auto" data-acopen>+ 고객사 더하기</button></div>
  <div class="lanes" id="lanes"></div>
 
  <details class="more panel others" id="dOthers"><summary>담당 아님 고객사 <span id="cOthers"></span></summary>
@@ -329,8 +369,13 @@ ul.plain{margin:0;padding-left:18px}ul.plain li{margin:3px 0}
  <div class="lg"><span class="ev told">고객에게 말한 날</span><span class="ev int">(내부) 내부 날</span><span class="ev">할 일 마감</span><span class="ev late">지난 열린 일</span><span class="ev told ctr">[계약] 계약서에 적힌 날</span><span>· 누르면 그 고객사 상세판이 열립니다.</span></div>
 </section>
 
+<section id="vOb" hidden></section>
+
 <section id="vCust" hidden></section>
 </main>
+<dialog class="ask" id="ask"></dialog>
+<dialog class="ask" id="addc" aria-label="고객사 더하기"></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 {
@@ -349,6 +394,9 @@ let sel=null,calYM=null,custYM={},calF={told:true,int:true,task:true,all:false},
 let OB=null,obErr="",obBusy=false,obAgain=false;
 /* 연동 준비 페이지 만들기 폼: 다시 그려도 적은 값이 남게 값은 obF 에 둔다 */
 let obMk="",obF=null,obPlats=null,obMkBusy=false;const obMade={};
+/* 연동 준비 문서(질문 답 · 계정 카드 · 설정) — 뒷단 op "obdocs". 상세판 탭 · 펼친 카드 · 거르기 · 다시 요청 폼 */
+let OBD=null,OBM={},obdErr="",obdBusy=false,obdSig="",obdRows="";
+let ctab="main",obOpen={},obFl={s:"all",ph:"all",pri:"all"},obRedo=null,obQ="",obPw=false;const obSec=new Set();
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -447,22 +495,23 @@ function oblineHTML(id){
  if(!obId(id)||!OB?.on)return"";
  const r=obRow(id);
  if(!r)return `<div class="obl"><span class="ol">연동 준비</span><span class="x">짝지은 id 를 연동 준비 목록에서 못 찾음</span></div>`;
- return `<div class="obl" title="연동 준비 페이지 숫자 · ${esc(r.name)}"><span class="ol">연동 준비</span><span>받음 <b>${obGot(r)}/${+r.total||0}</b></span>${+r.sent?`<span class="warn">확인 대기 <b>${+r.sent}</b></span>`:""}${+r.redo?`<span class="hot">다시 요청 <b>${+r.redo}</b></span>`:""}<span${r.qa==="sent"?' class="ok"':""}>${r.qa==="sent"?"<b>질문 답 보냄</b>":esc(obQa(r))}</span></div>`;
+ return `<div class="obl" title="연동 준비 페이지 숫자 · ${esc(r.name)}"><span class="ol">연동 준비</span><span>받음 <b>${obGot(r)}/${+r.total||0}</b></span>${+r.sent?`<span class="warn">확인 대기 <b>${+r.sent}</b></span>`:""}${+r.redo?`<span class="hot">다시 요청 <b>${+r.redo}</b></span>`:""}<span${r.qa==="sent"?' class="ok"':""}>${r.qa==="sent"?"<b>질문 답 보냄</b>":esc(obQa(r))}</span>${stageOf(id)===3&&!p3On(id)?`<span class="hot"><b>계약 후 계정 닫힘</b></span>`:""}</div>`;
 }
 /* 내 할 일 맨 위: 연동 준비에서 계산한 줄(저장 안 함). 담당 고객사 중 짝지은 곳만 */
 function obTodo(){
- if(!OB?.on)return[];
  const out=[];
+ for(const id of custIds())if(isMyCust(id)&&custs[id].ax?.state==="wait")out.push({id,t:"ax brands 등록 대기 — 세션에서 gl-brands 로 등록",k:"ax"});
+ if(!OB?.on)return out;
  for(const id of custIds()){if(!isMyCust(id))continue;const r=obRow(id);if(!r)continue;
   if(+r.sent)out.push({id,t:`고객이 보낸 것 확인 ${+r.sent}건`,k:"sent"});
-  if(+r.redo)out.push({id,t:`다시 요청 ${+r.redo}건 기다림`,k:"redo"});}
+  if(+r.redo)out.push({id,t:`다시 요청 ${+r.redo}건 기다림`,k:"redo"});
+  if(stageOf(id)===3&&!p3On(id))out.push({id,t:"계약 끝(3단계)인데 계약 후 연동 계정이 닫혀 있음",k:"p3"});}
  return out;
 }
 function obTodoHTML(){
- const l=obTodo(),ad=obAdmin();
- if(!OB?.on)return"";
+ const l=obTodo();
  if(!l.length)return"";
- return `<div class="grp">연동 준비에서 · ${l.length} <span style="font-weight:500;color:var(--mute)">— 연동 준비 페이지 숫자로 계산한 줄(저장 안 함)</span></div>`+l.map(x=>`<div class="trow ob${x.k==="redo"?"":" need"}"><span class="obi" aria-hidden="true">연</span><div><div class="tt">${esc(x.t)}</div><div class="tmeta"><button type="button" class="cchip" data-go="${esc(x.id)}">${esc(cname(x.id))}</button>${x.k==="redo"?`<span class="bdg ow">공: 고객</span>`:`<span class="bdg chk">확인 대기</span>`}</div></div><div class="tside">${ad?`<a class="btn ghost" href="${esc(ad)}" target="_blank" rel="noopener">연동 준비에서 보기 ↗</a>`:""}</div></div>`).join("");
+ return `<div class="grp">판이 계산한 줄 · ${l.length} <span style="font-weight:500;color:var(--mute)">— 연동 준비 숫자 · ax 등록 대기에서 계산(할 일로 저장하지 않음)</span></div>`+l.map(x=>`<div class="trow ob${x.k==="redo"?"":" need"}"><span class="obi" aria-hidden="true">연</span><div><div class="tt">${esc(x.t)}</div><div class="tmeta"><button type="button" class="cchip" data-go="${esc(x.id)}">${esc(cname(x.id))}</button>${x.k==="redo"?`<span class="bdg ow">공: 고객</span>`:x.k==="p3"?`<span class="bdg chk">열어야 함</span>`:x.k==="ax"?`<span class="bdg chk">등록 대기</span>`:`<span class="bdg chk">확인 대기</span>`}</div></div><div class="tside">${x.k==="ax"?`<button type="button" class="btn ghost" data-axcopy="${esc(x.id)}">세션에 시킬 말 복사</button>`:x.k==="p3"?`<button type="button" class="btn ghost" data-obp3="${esc(x.id)}">열기…</button>`:`<a class="btn ghost" href="#c-${esc(x.id)}/cards" data-obflset="${x.k}">${x.k==="sent"?"확인하러 가기":"보기"}</a>`}</div></div>`).join("");
 }
 /* 같은 고객사인지: 괄호 안 · 주식회사 · 빈칸 · 가운뎃점을 빼고 비교(뒷단 obName_ 과 같음) */
 const obNm=s=>String(s||"").replace(/\([^)]*\)|（[^）]*）/g,"").replace(/주식회사|㈜/g,"").replace(/[\s·.,_\-]/g,"").toLowerCase();
@@ -473,7 +522,7 @@ function obFormInit(id){
  const c=custs[id]||{},nm=String(c.name||"").replace(/\s*[(（][^)）]*[)）]\s*/g," ").trim()||String(c.name||id);
  const op=(Array.isArray(c.sched)?c.sched:[]).filter(x=>x&&/오픈/.test(x.w||"")).map(x=>x.toldDate||x.intDate||"").filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=TODAY).sort()[0];
  const u=nm.toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,40),sv=c.svc&&typeof c.svc==="object"?c.svc:{};
- return {name:nm,open:op||iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+28)),u:u.length>=2?u:"",p:"",plain:!!c.noname,svc:Object.fromEntries(OB_SVC.map(([k])=>[k,!!sv[k]])),sel:[],po:false,msg:""};
+ return {name:nm,open:op||iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+28)),u:u.length>=2?u:"",p:"",plain:!!c.noname,svc:Object.fromEntries(OB_SVC.map(([k])=>[k,!!sv[k]])),sel:[],po:false,msg:"",p3:stageOf(id)===3};
 }
 /* 연동할 곳 목록은 연동 준비 화면이 쓰는 data.js 의 PLATFORMS 를 글자로 받아 읽는다(실행하지 않음) */
 async function loadObPlats(){
@@ -503,8 +552,9 @@ function obMkHTML(id){
  <label class="obfl">비밀번호<input id="obFp" maxlength="60" value="${esc(f.p)}" placeholder="비우면 아이디와 같게" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
  <label class="obfl">오픈 예정일<input id="obFopen" type="date" value="${esc(f.open)}"></label></div>
  <label class="obck1"><input type="checkbox" id="obFplain"${f.plain?" checked":""}> 우리 회사 이름을 쓰지 않는 고객사 (고객사 링크가 이름 없는 주소로 나감)</label>
+ <label class="obck1"><input type="checkbox" id="obFp3"${f.p3?" checked":""}> 계약 후 연동 계정도 바로 열기 (계약이 끝난 고객사)</label>
  <details id="obFplats"${f.po?" open":""}><summary>연동할 곳 고르기 · ${f.sel.length}곳</summary>${plats}</details>
- <p class="src" style="margin:0">카드 고르기 · 브랜드 · 보내 주실 날은 만든 뒤 「연동 준비 화면 열기」에서 이어서 합니다.</p>
+ <p class="src" style="margin:0">카드는 고객사가 질문지에 답하는 대로 열립니다. 만든 뒤 「설정 · 링크」 탭에서 링크와 아이디 · 비밀번호를 복사해 보냅니다.</p>
  ${f.msg?`<p class="obmsg" role="alert">${esc(f.msg)}</p>`:""}
  <div class="obact"><button type="button" class="btn" data-obmkgo="${esc(id)}"${obDup(f.name).length||obMkBusy?" disabled":""}>${obMkBusy?"만드는 중…":"만들기"}</button><button type="button" class="chip" data-obmkx${obMkBusy?" disabled":""}>닫기</button></div>
 </div>`;
@@ -535,6 +585,322 @@ function obBoxHTML(id){
  <div class="obact">${ad?`<a class="btn" href="${esc(ad)}" target="_blank" rel="noopener">연동 준비 화면 열기 ↗</a>`:""}${lk?`<button type="button" class="btn ghost" data-obcopy="${esc(id)}">고객사 링크 복사${c.noname?" (이름 없는 주소)":""}</button>`:""}<button type="button" class="chip" data-obfresh>새로 불러오기</button><span class="src">숫자 기준 ${esc(obAt())} · 30초마다 새로</span></div>
  <details class="more" style="margin-top:10px;border-top:1px solid var(--line2)"><summary style="padding-left:0">짝 바꾸기</summary><div class="obact" style="padding-bottom:4px">${pick}</div></details></div>`;
 }
+
+/* ---------- 연동 준비 통합: 질문 답 · 계정 카드 · 설정을 운영 보드 안에서 ----------
+   문서는 뒷단 op "obdocs" 가 연동 준비 get 을 대신 불러 이은 고객사만큼 한 번에 준다(비밀 값은 오지 않는다).
+   고치는 것은 op "obput"(보낸 칸만, rev 가 다르면 conflict). 질문 이름표 · 카드 단계 · 곳 목록은 meta 로 같이 온다 */
+const CS={todo:"아직",sent:"확인 대기",ok:"확인됨",redo:"다시 요청"};
+const CSC={todo:"s-t",sent:"s-w",ok:"s-d",redo:"s-b"};
+const OBSV=[["zt","제로톡"],["phone","전화"],["ai","AI 상담"]];
+const obDoc=id=>{const i=obId(id);return i&&OBD?OBD[i]||null:null};
+const p3On=id=>{const d=obDoc(id);return d?!!d.phase3?.open:!!obRow(id)?.phase3};
+const tsFmt=v=>{if(!v)return"";const d=new Date(v);return isNaN(d)?"":`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const priOf=(d,plat)=>{const v=String(d.answers?.["ch."+plat+".pri"]||"");return /^1차/.test(v)?1:/^2차/.test(v)?2:0};
+function obCards(d){return Object.entries(d.cards||{}).map(([cid,c])=>{const m=OBM.cards?.[cid]||{};return {cid,p:c.p||"",t:c.t||"",rows:Array.isArray(c.rows)?c.rows:[],st:d.status?.[cid]||{s:"todo"},stage:m.stage===3?3:2,pri:priOf(d,m.platform||"")}})}
+const itemOf=(c,r)=>(r.s?c.st.byBrand?.[r.s]?.items:c.st.items)?.[r.l];
+const filled=it=>!!(it&&(it.done||String(it.v??"").trim()));
+const missOf=c=>c.rows.filter(r=>r.lv==="must"&&!filled(itemOf(c,r)));
+function svcOnD(d,k){const s=d.svc?.[k];if(s==="on")return true;if(s==="off")return false;const a=d.answers||{};if(a["svc."+k]==="1")return true;if(a["svc."+k]==="0")return false;return !OBSV.some(([x])=>d.svc?.[x]||a["svc."+x]!=null)&&k==="ai"}
+function qaBadges(d){const qa=d.qa||{};return [["ai","AI 상담",qa.s==="sent"?(qa.at||1):0],["zt","제로톡",qa.by?.zt||0],["phone","전화",qa.by?.phone||0]].filter(([k])=>svcOnD(d,k)).map(([,l,at])=>`<span class="st ${at?"s-d":"s-t"}">${l} 질문 ${at?`보냄${at>1?" "+esc(tsFmt(at)):""}`:"아직"}</span>`).join(" ")}
+let toastT=0;
+const toast=(t,bad)=>{const e=$("#toast");e.textContent=t;e.classList.toggle("bad",!!bad);e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},3600)};
+async function loadObDocs(){
+ if(!window.opsObDocs||obdBusy)return;
+ /* 목록(op ob)의 「마지막 변경」이 그대로면 문서도 그대로다 — 다시 받지 않는다. obdSig 를 비우면 무조건 다시 받는다 */
+ const rs=JSON.stringify((OB?.rows||[]).map(r=>[r.id,r.updated]));
+ if(OBD&&obdSig&&!obdErr&&OB?.on&&rs===obdRows)return;
+ obdBusy=true;
+ try{const j=await window.opsObDocs();const sig=JSON.stringify(j.docs||{});if(j.meta)OBM=j.meta;obdErr="";obdRows=rs;if(sig!==obdSig||!OBD){obdSig=sig;OBD=j.docs||{};rerender()}}
+ catch(err){const was=obdErr;obdErr=err?.code||"오류";if(!OBD)OBD={};if(was!==obdErr)rerender()}
+ obdBusy=false;
+}
+async function obSave(cid,patch,okMsg){
+ const d=obDoc(cid);
+ if(!d||!window.opsObPut){toast("연동 준비 문서를 아직 받지 못했습니다. 잠시 뒤 다시 해 주세요.",true);return false}
+ try{const j=await window.opsObPut(obId(cid),{rev:d.rev,...patch});
+  if(!j.doc){obdSig="";await loadObDocs();if(okMsg)toast(okMsg);rerender();return true}   /* 저장은 됐는데 다시 받지 못한 때 */
+  OBD[obId(cid)]=j.doc;obdSig=JSON.stringify(OBD);
+  if(j.row&&OB?.rows){const k=OB.rows.findIndex(r=>r.id===j.row.id);if(k>=0)OB.rows[k]=j.row;else OB.rows.push(j.row)}
+  if(okMsg)toast(okMsg);rerender();return true}
+ catch(err){toast(err?.code==="conflict"?"그사이 고객사가 저장했습니다. 새로 불러옵니다.":"저장하지 못했습니다("+(err?.code||"오류")+")",true);if(err?.code==="conflict"){obdSig="";loadObDocs()}return false}
+}
+/* 물어보는 창: 누른 단추의 번호를 돌려준다(닫으면 -1) */
+function ask(html,actions){
+ const dg=$("#ask");
+ dg.innerHTML=`<div class="askb">${html}</div><div class="askf">${actions.map((a,i)=>`<button type="button" class="btn${a.ghost?" ghost":""}" data-ask="${i}">${esc(a.l)}</button>`).join("")}</div>`;
+ return new Promise(res=>{const h=e=>{const b=e.target.closest("[data-ask]");if(!b)return;dg.removeEventListener("click",h);res(+b.dataset.ask);dg.close()};
+  dg.addEventListener("click",h);dg.addEventListener("close",()=>{dg.removeEventListener("click",h);res(-1)},{once:true});dg.showModal();dg.querySelector("[data-ask]:last-child")?.focus()});
+}
+/* 계약 후 연동 계정(3단계 카드)을 열지 묻는다. moved = 방금 3단계로 옮긴 참 */
+async function askP3(id,moved){
+ const nm=esc(cname(id)),r=obRow(id),d=obDoc(id);
+ if(!obId(id)||(!r&&OB?.on)){
+  const k=await ask(`<h3>${nm} — 연동 준비 페이지가 아직 없습니다</h3><p>${moved?"3단계(계약 후)로 옮겼습니다. ":""}계약 뒤에는 연동 계정(주문관리 · 택배사 · ERP 등)을 받아야 합니다. 지금 연동 준비 페이지를 만드시겠습니까?</p><p class="src">만들 때 「계약 후 연동 계정도 바로 열기」가 켜진 채로 열립니다.</p>`,[{l:"나중에",ghost:1},{l:"페이지 만들기"}]);
+  if(k===1)obMkOpen(id);return}
+ if(p3On(id)){if(!moved)toast("계약 후 연동 계정은 이미 열려 있습니다.");return}
+ const a=d?.answers||{},cat=OBM.cat||[];
+ const tools=Object.keys(a).filter(k=>/^infra\./.test(k)&&a[k]==="1").map(k=>((cat.find(x=>x[0]===k)||[])[2]||k).split(" — ").pop()+(a[k+".d"]?` (${a[k+".d"]})`:""));
+ const k=await ask(`<h3>${nm} — 계약 후 연동 계정을 여시겠습니까?</h3><p>${moved?"3단계(계약 후)로 옮겼습니다. ":""}열면 고객사 화면에 <b>계약 후 받는 연동 계정 카드</b>가 나타나고, 그때부터 기한을 셉니다.</p>${tools.length?`<p>고객사가 질문지 「쓰는 도구」에서 고른 곳 — <b>${tools.map(esc).join(" · ")}</b></p>`:`<p class="src">고객사가 질문지 「쓰는 도구」를 아직 고르지 않았습니다. 열어 두면 고르는 대로 카드가 나타납니다.</p>`}<p class="src">나중에 「설정 · 링크」 탭에서 다시 닫을 수 있습니다.</p>`,[{l:"나중에",ghost:1},{l:"열기"}]);
+ if(k===1)await obSave(id,{phase3:{open:true}},"계약 후 연동 계정을 열었습니다. 고객사 화면에 바로 보입니다.");
+}
+function obMkOpen(id){obMk=id;obF=obFormInit(id);location.hash="c-"+id+"/set";renderCust(id);loadObPlats().then(()=>{if(obMk)rerender()})}
+function obWaitHTML(id){
+ if(!obId(id)||(OB?.on&&!obRow(id)))return obBoxHTML(id);
+ if(!OBD)return `<div class="sec box"><p class="empty">연동 준비 문서를 불러오는 중…</p></div>`;
+ return `<div class="sec box"><p class="empty">연동 준비 문서를 받지 못했습니다${obdErr?`(${esc(obdErr)})`:""}. <button type="button" class="chip" data-obfresh>다시 불러오기</button></p></div>`;
+}
+function subtabsHTML(id){
+ const d=obDoc(id),cs=d?obCards(d):[],sent=cs.filter(c=>c.st.s==="sent").length;
+ const T=[["main","현황 · 할 일",""],["cards","계정 카드",d?`<span class="tcnt${sent?" warn":""}">${sent?`확인 대기 ${sent}`:`${cs.filter(c=>c.st.s==="sent"||c.st.s==="ok").length}/${cs.length}`}</span>`:""],["qa","질문 답",d?`<span class="tcnt">${Object.keys(d.answers||{}).length}</span>`:""],["set","설정 · 링크",""]];
+ return `<nav class="subtabs" aria-label="${esc(cname(id))} 화면">${T.map(([k,l,b])=>`<a class="subtab${ctab===k?" on":""}" href="#c-${esc(id)}${k==="main"?"":"/"+k}"${ctab===k?' aria-current="page"':""}>${l}${b}</a>`).join("")}</nav>`;
+}
+/* 계정 카드 한 장: 머리(곳 · 제목 · 상태)를 누르면 받은 값과 단추가 펼쳐진다 */
+function obCardHTML(cid,d,c,showCust){
+ const key=cid+"|"+c.cid,open=!!obOpen[key],s=c.st.s||"todo",miss=s==="ok"?[]:missOf(c),ck=c.st.checks||{};
+ const acc=d.acc||{},sheet=/^https:\/\//.test(d.sheet||"")?d.sheet:"";
+ const val=r=>{const it=itemOf(c,r);
+  if(r.k==="pw"){if(!filled(it))return `<span class="x">아직</span>`;const n=acc.rows?.[c.cid+"|"+(r.s||"")+"|"+r.l];
+   return sheet?`<a href="${esc(sheet+(acc.gid!=null&&n?`#gid=${acc.gid}&range=F${n}`:""))}" target="_blank" rel="noopener">받음 · 시트에서 보기${n?` · ${n}줄`:""} ↗</a>`:`<span class="st s-d">받음</span> <span class="x">값은 시트 「계정」 탭에서만 봅니다</span>`}
+  if(r.k==="check")return filled(it)?"했어요":`<span class="x">아직</span>`;
+  return filled(it)?esc(it.v):`<span class="x">아직</span>`};
+ const conds=Object.entries(c.st.conds||{}).filter(([,v])=>v);
+ const rf=obRedo&&obRedo.cid===cid&&obRedo.card===c.cid?obRedo:null;
+ const both=ck.login==="ok"&&ck.perm==="ok";
+ const chkSeg=(f,opts)=>`<div class="seg" role="group" aria-label="${f==="login"?"로그인 확인":"권한 확인"}">${opts.map(([v,l])=>`<button type="button" class="${(ck[f]||"")===v?"on":""}" aria-pressed="${(ck[f]||"")===v}" data-obchk="${esc(key)}|${f}|${v}">${l}</button>`).join("")}</div>`;
+ const chks=s==="todo"?"":`<div class="obact" style="margin-top:10px"><span class="src">로그인</span>${chkSeg("login",[["","확인 전"],["ok","열림"],["no","안 열림"]])}<span class="src">권한</span>${chkSeg("perm",[["","확인 전"],["ok","맞음"],["no","부족함"]])}</div>`;
+ const okBtn=`<button type="button" class="btn" data-obok="${esc(key)}"${both?"":" disabled"}>확인됨</button>${both?"":`<span class="src">로그인 · 권한을 둘 다 확인하면 눌립니다</span>`}`;
+ const acts=rf?"":s==="sent"?`${okBtn}<button type="button" class="btn ghost" data-obredo="${esc(key)}">다시 요청…</button>`
+  :s==="ok"?`<span class="src">확인됨${c.st.okAt?" · "+esc(tsFmt(c.st.okAt)):""}</span><button type="button" class="chip" data-obun="${esc(key)}">확인 취소</button>`
+  :s==="redo"?`${okBtn}<button type="button" class="chip" data-obun="${esc(key)}">다시 요청 거두기</button>`
+  :`<span class="src">고객사가 아직 보내지 않았습니다.</span>${c.rows.some(r=>filled(itemOf(c,r)))?`<button type="button" class="btn ghost" data-obredo="${esc(key)}">다시 요청…</button>`:""}`;
+ const body=!open?"":`<div class="obcb">
+  <table class="qa stack"><thead><tr><th>항목</th><th>받은 값</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${r.b?`<span class="bdg ow">${esc(r.b)}</span> `:""}${esc(r.l)} ${r.lv==="must"?`<span class="bdg chk">꼭</span>`:`<span class="x">· 있으면</span>`}</td><td>${val(r)}</td></tr>`).join("")}</tbody></table>
+  ${conds.length?`<p class="tip" style="margin-top:8px">고객사가 「확인했어요」로 체크한 조건 — ${conds.map(([k])=>esc(k)).join(" / ")}</p>`:""}
+  ${s==="redo"?`<p class="tip" style="margin-top:8px;color:var(--red)">다시 요청한 내용 — 받은 것: ${esc(ck.got||"-")} · 안 된 이유: ${esc(ck.why||"-")} · 부탁한 것: ${esc(ck.ask||"-")}</p>`:""}
+  ${rf?`<div class="redo"><b style="font-size:13px">다시 요청 — 고객사 화면의 이 카드에 그대로 보입니다</b>
+   <input id="obRgot" value="${esc(rf.got)}" placeholder="받은 것 (예: 아이디 · 비밀번호 받음)" aria-label="받은 것" maxlength="200">
+   <input id="obRwhy" value="${esc(rf.why)}" placeholder="안 된 이유 (예: 로그인은 되는데 부운영자 권한이라 게시판이 안 열림)" aria-label="안 된 이유" maxlength="200">
+   <input id="obRask" value="${esc(rf.ask)}" placeholder="부탁할 것 (예: 대표운영자 계정으로 다시 보내 주세요)" aria-label="부탁할 것" maxlength="200">
+   <div class="obact"><button type="button" class="btn" data-obredogo="${esc(key)}">다시 요청 보내기</button><button type="button" class="chip" data-obredox>닫기</button></div></div>`:""}
+  ${chks}<div class="obact" style="margin-top:10px">${acts}</div></div>`;
+ return `<div class="obc${open?" open":""}" id="obc-${esc(cid)}-${esc(c.cid)}"><div class="obch" data-obopen="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}">
+  <div><div class="obct">${showCust?`<button type="button" class="cchip" data-go="${esc(cid)}/cards">${esc(cname(cid))}</button> `:""}${esc(c.p)} <span style="font-weight:500">· ${esc(c.t)}</span></div>
+  <div class="obcm"><span class="bdg ${c.stage===3?"p3":"p2"}">${c.stage===3?"계약 후 · 연동":"계약 전 · 데이터 검토"}</span>${c.pri?`<span class="bdg pri${c.pri}">${c.pri}차</span>`:""}${c.st.at?`<span>받은 때 ${esc(tsFmt(c.st.at))}</span>`:""}${miss.length?`<span style="color:var(--amb);font-weight:700">꼭 필요한데 빈 칸 ${miss.length}</span>`:""}</div></div>
+  <span class="st ${CSC[s]||"s-t"}">${esc(CS[s]||s)}</span></div>${body}</div>`;
+}
+function p3TileHTML(id){
+ const on=p3On(id);
+ return `<div class="obn${on?" ok":stageOf(id)===3?" hot":""}"><b>${on?"열림":"닫힘"}</b><span>계약 후 연동 계정${on&&obDoc(id)?.phase3?.at?` · ${esc(md(obDoc(id).phase3.at))} 엶`:""}</span>${on?"":`<button type="button" class="chip" style="margin-top:6px" data-obp3="${esc(id)}">열기</button>`}</div>`;
+}
+/* 상세판 「현황」 탭 맨 위: 숫자 요약 + 탭으로 가는 단추 */
+function obSumHTML(id){
+ const c=custs[id],r=obRow(id),d=obDoc(id),lk=obLink(id);
+ return `<div class="sec box"><div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>연동 준비</h3><span class="src">연동 준비 이름: ${esc(r.name)} · 마지막 변경 ${esc(r.updated||"")}</span>${d?`<span style="margin-left:auto">${qaBadges(d)}</span>`:""}</div>
+ ${obDoneHTML(id)}
+ <div class="obgrid">
+  <div class="obn"><b>${obGot(r)}/${+r.total||0}</b><span>받음 / 전체 카드</span></div>
+  <div class="obn ok"><b>${+r.ok||0}</b><span>확인됨</span></div>
+  <div class="obn${+r.sent?" warn":""}"><b>${+r.sent||0}</b><span>확인 대기 (고객이 보냄)</span></div>
+  <div class="obn${+r.redo?" hot":""}"><b>${+r.redo||0}</b><span>다시 요청</span></div>
+  <div class="obn${r.qa==="sent"?" ok":""}"><b>${+r.answered||0}개</b><span>질문 답${r.qa==="sent"?" · AI 질문 보냄":" (작성 중)"}</span></div>
+  ${p3TileHTML(id)}
+ </div>
+ <div class="obact"><a class="btn" href="#c-${esc(id)}/cards"${+r.sent?' data-obflset="sent"':""}>${+r.sent?`보낸 계정 확인하기 · ${+r.sent}건`:"계정 카드 보기"}</a><a class="btn ghost" href="#c-${esc(id)}/qa">질문 답 보기</a>${lk?`<button type="button" class="btn ghost" data-obcopy="${esc(id)}">고객사 링크 복사${c.noname?" (이름 없는 주소)":""}</button>`:""}<button type="button" class="chip" data-obfresh>새로 불러오기</button><span class="src">숫자 기준 ${esc(obAt())}</span></div></div>`;
+}
+/* 상세판 「계정 카드」 탭 */
+function obCardsTab(id){
+ const d=obDoc(id);if(!d)return obWaitHTML(id);
+ const all=obCards(d),n=s=>all.filter(c=>c.st.s===s).length;
+ const pass=c=>(obFl.s==="all"||c.st.s===obFl.s)&&(obFl.ph==="all"||String(c.stage)===obFl.ph)&&(obFl.pri==="all"||String(c.pri)===obFl.pri);
+ const list=all.filter(pass),miss=all.filter(c=>c.st.s!=="ok").reduce((a,c)=>a+missOf(c).length,0);
+ const chip=(g,v,l,cnt)=>`<button type="button" class="chip${obFl[g]===v?" on":""}" data-obfl="${g}:${v}" aria-pressed="${obFl[g]===v}">${l}${cnt!=null?` ${cnt}`:""}</button>`;
+ const byP=[];for(const c of list){let g=byP.find(x=>x.p===c.p);if(!g)byP.push(g={p:c.p,l:[]});g.l.push(c)}
+ return `<div class="sec box">
+  <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>계정 카드</h3><span class="src">고객사 화면에 지금 보이는 ${all.length}장 · 마지막 변경 ${esc((d.updated||"").slice(5,16).replace("T"," "))}</span><button type="button" class="chip" style="margin-left:auto" data-obreq="${esc(id)}">남은 것 요청 글 복사</button></div>
+  <div class="obgrid">
+   <div class="obn"><b>${n("sent")+n("ok")}/${all.length}</b><span>받음 / 전체 카드</span></div>
+   <div class="obn ok"><b>${n("ok")}</b><span>확인됨</span></div>
+   <div class="obn${n("sent")?" warn":""}"><b>${n("sent")}</b><span>확인 대기 (고객이 보냄)</span></div>
+   <div class="obn${n("redo")?" hot":""}"><b>${n("redo")}</b><span>다시 요청</span></div>
+   <div class="obn${miss?" warn":""}"><b>${miss}</b><span>꼭 필요한데 빈 칸</span></div>
+   ${p3TileHTML(id)}
+  </div>
+  <div class="bar" role="group" aria-label="상태로 좁히기">${chip("s","all","전체",all.length)}${chip("s","sent","확인 대기",n("sent"))}${chip("s","todo","아직",n("todo"))}${chip("s","redo","다시 요청",n("redo"))}${chip("s","ok","확인됨",n("ok"))}
+   <span class="src" style="margin:0 4px">|</span>${chip("ph","all","계약 전 · 후")}${chip("ph","2","계약 전",all.filter(c=>c.stage===2).length)}${chip("ph","3","계약 후",all.filter(c=>c.stage===3).length)}
+   <span class="src" style="margin:0 4px">|</span>${chip("pri","all","1차 · 2차")}${chip("pri","1","1차만",all.filter(c=>c.pri===1).length)}${chip("pri","2","2차만",all.filter(c=>c.pri===2).length)}</div>
+  ${byP.map(g=>`<div class="plat">${esc(g.p)}</div>${g.l.map(c=>obCardHTML(id,d,c,false)).join("")}`).join("")||`<p class="empty" style="padding-left:0">이 조건에 맞는 카드가 없습니다.</p>`}
+  <p class="src" style="margin-top:14px">비밀번호 · 키 값은 운영 보드에 오지 않습니다. 「받음 · 시트에서 보기」를 누르면 시트 「계정」 탭의 그 줄이 열립니다. 1차 · 2차는 고객사가 질문지 「채널」 표에 적은 우선순위입니다.</p></div>`;
+}
+/* 상세판 「질문 답」 탭 */
+function obQaListHTML(d){
+ const a=d.answers||{},cat=OBM.cat||[],q=obQ.trim().toLowerCase();
+ const by=new Map(),seen=new Set();
+ for(const [k,sec,l] of cat){const v=a[k];if(v==null||v==="")continue;seen.add(k);if(!by.has(sec))by.set(sec,[]);by.get(sec).push([l,v==="1"?"✓":v])}
+ const rest=Object.keys(a).filter(k=>!seen.has(k));
+ if(rest.length)by.set("그 밖 — 지금 질문 목록에 없는 답",rest.map(k=>[k,a[k]==="1"?"✓":a[k]]));
+ const out=[];
+ for(const [sec,rows] of by){const l=q?rows.filter(r=>(r[0]+" "+r[1]).toLowerCase().includes(q)):rows;if(!l.length)continue;
+  out.push(`<details class="qsec" data-sec="${esc(sec)}"${q||obSec.has(sec)?" open":""}><summary>${esc(sec)} <span class="tcnt">${l.length}</span></summary><table class="qa"><tbody>${l.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></details>`)}
+ const note=!cat.length?`<p class="tip" style="margin-bottom:10px">질문 이름표를 아직 받지 못해 답이 질문 id 로 보입니다.</p>`
+  :d.qver&&OBM.ver&&d.qver!==OBM.ver?`<p class="tip" style="margin-bottom:10px">질문 이름표(${esc(OBM.ver)})가 연동 준비 화면(${esc(d.qver)})보다 낡았을 수 있습니다. 세션에 「연동 준비 이름표 갱신해 줘」라고 시켜 주세요.</p>`:"";
+ return note+(out.join("")||`<p class="empty" style="padding-left:0">${q?"찾는 말이 든 답이 없습니다.":"아직 받은 답이 없습니다."}</p>`);
+}
+function obQaTab(id){
+ const d=obDoc(id);if(!d)return obWaitHTML(id);
+ const a=d.answers||{},cat=OBM.cat||[],ch={};
+ for(const k of Object.keys(a)){const m=/^ch\.([^.]+)\.(use|want|pri|vol|name)$/.exec(k);if(m)(ch[m[1]]=ch[m[1]]||{})[m[2]]=a[k]}
+ const chName=p=>ch[p].name||((cat.find(r=>r[0]===`ch.${p}.use`)||[])[2]||p).split(" — ")[0];
+ const chs=Object.keys(ch).sort((x,y)=>(ch[y].want==="1")-(ch[x].want==="1")||(priOf(d,x)||9)-(priOf(d,y)||9));
+ return `<div class="sec box">
+  <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline"><h3>질문 답</h3><span class="src">답 ${Object.keys(a).length}개</span><span style="margin-left:auto">${qaBadges(d)}</span></div>
+  ${chs.length?`<h4 style="margin:14px 0 4px;font-size:14px">채널 한눈에 — AI 연결 희망과 우선순위</h4><table class="stack"><thead><tr><th>채널</th><th>쓰는 중</th><th>AI 연결 희망</th><th>우선순위</th><th class="n">월 문의량</th></tr></thead><tbody>${chs.map(p=>`<tr><td><b>${esc(chName(p))}</b></td><td>${ch[p].use==="1"?"✓":""}</td><td>${ch[p].want==="1"?"✓":""}</td><td>${priOf(d,p)?`<span class="bdg pri${priOf(d,p)}">${priOf(d,p)}차</span>`:esc(ch[p].pri||"")}</td><td class="n">${esc(ch[p].vol||"")}</td></tr>`).join("")}</tbody></table>`:""}
+  <div class="memo" style="margin-top:16px;grid-template-columns:minmax(0,1fr)"><input id="obQ" value="${esc(obQ)}" placeholder="답에서 찾기 (예: 교환, 이지어드민, 운영 시간)" aria-label="답에서 찾기" autocomplete="off"></div>
+  <div id="obQlist" style="margin-top:8px">${obQaListHTML(d)}</div>
+  <p class="src" style="margin-top:12px">구역 이름은 고객사 질문지(데이터 검토 시트 0~10번)와 같습니다. 구역을 누르면 답이 펼쳐집니다.</p></div>`;
+}
+/* 상세판 「설정 · 링크」 탭 */
+function obSetTab(id){
+ const r=obRow(id),d=obDoc(id);if(!obId(id)||(OB?.on&&!r))return obBoxHTML(id);if(!r||!d)return obWaitHTML(id);
+ const c=custs[id],lk=obLink(id),ad=obAdmin(),lg=d.login||{},mig=d.mig||{},sel=new Set((d.selected||[]).filter(x=>!String(x).startsWith("-")));
+ const used=new Set(custIds().map(obId).filter(Boolean));
+ const g={};for(const x of OBM.plats||[])if(sel.has(x.id))(g[x.group]=g[x.group]||[]).push(x);
+ const cut=String(mig.cut||"").replace(" ","T");
+ return `<div class="sec setg">
+  <div class="box"><h3>고객사에게 보내는 것</h3>
+   <dl class="kv" style="grid-template-columns:7em minmax(0,1fr)"><dt>링크</dt><dd class="src">${lk?esc(lk.replace(/#t=.*/,"#t=…")):"주소 없음"}${c.noname?` <span class="nn">이름 없는 주소</span>`:""}</dd>
+   <dt>로그인 아이디</dt><dd>${lg.id?esc(lg.id):`<span class="x">안 걸림 — 링크만으로 열림</span>`}</dd>
+   <dt>비밀번호</dt><dd>${lg.id?(obPw?esc(lg.pw||""):"••••••")+` <button type="button" class="chip" data-obpw>${obPw?"가리기":"보기"}</button>`:`<span class="x">-</span>`}</dd>
+   <dt>오픈 예정일</dt><dd><input type="date" id="obSopen" value="${esc(d.open||"")}" aria-label="오픈 예정일" style="border:1px solid var(--line);border-radius:8px;padding:4px 8px"></dd></dl>
+   <div class="obact" style="margin-top:12px">${lk?`<button type="button" class="btn" data-obcopyall="${esc(id)}">링크 · 아이디 · 비밀번호 한 번에 복사</button><button type="button" class="btn ghost" data-obcopy="${esc(id)}">링크만 복사</button>`:""}</div></div>
+  <div class="box"><h3>서비스 · 계약 후 계정</h3>
+   <div class="obck" style="margin:6px 0 10px">${OBSV.map(([k,l])=>`<label><input type="checkbox" data-obsvcset="${esc(id)}:${k}"${svcOnD(d,k)?" checked":""}> ${l}</label>`).join("")}</div>
+   <p class="tip">켠 서비스의 질문 화면과 카드만 고객사에게 보입니다.</p>
+   <div class="obact" style="margin-top:12px"><span class="st ${p3On(id)?"s-d":"s-t"}">계약 후 연동 계정 ${p3On(id)?"열림"+(d.phase3?.at?" · "+esc(md(d.phase3.at)):""):"닫힘"}</span>${p3On(id)?`<button type="button" class="chip" data-obp3x="${esc(id)}">다시 닫기</button>`:`<button type="button" class="btn" data-obp3="${esc(id)}">열기</button>`}</div>
+   <label class="obck1" style="margin-top:12px"><input type="checkbox" id="obSplain"${d.plain?" checked":""}> 우리 회사 이름을 쓰지 않는 고객사</label></div>
+  <div class="box"><h3>연동할 곳 <span class="src">${sel.size}곳</span></h3>
+   ${Object.entries(g).map(([k,l])=>`<div class="obpg"><span>${esc(k)}</span>${l.map(x=>`<span class="svc on">${esc(x.name)}</span>`).join("")}</div>`).join("")||`<p class="empty" style="padding-left:0">담당자가 고른 곳이 없습니다. 고객사가 질문지에서 고른 채널로 카드가 열립니다.</p>`}
+   <p class="tip" style="margin-top:10px">곳을 더하고 빼는 것은 카드 계산이 연동 준비 화면 코드에 있어, 여기서는 보기만 됩니다. ${ad?`<a href="${esc(ad)}" target="_blank" rel="noopener">연동 준비 화면에서 고르기 ↗</a>`:""}</p></div>
+  ${svcOnD(d,"zt")?`<div class="box"><h3>이관 스킬에 넘길 값</h3>
+   <div style="display:grid;gap:10px"><label class="obfl">확정한 전환 일시<input type="datetime-local" id="obSmigcut" value="${esc(cut)}"></label>
+   <label class="obfl">초대받은 채널톡 채널 이름<input id="obSmigct" maxlength="80" value="${esc(mig.ct||"")}"></label>
+   <label class="obfl">영문 이름 (slug)<input id="obSslug" maxlength="40" value="${esc(d.slug||"")}" autocapitalize="none" spellcheck="false"></label></div>
+   <div class="obact" style="margin-top:12px"><button type="button" class="btn" data-obmig="${esc(id)}">저장</button><button type="button" class="btn ghost" data-obreview="${esc(id)}">데이터 검토 시트 만들기</button></div>
+   <p class="tip" style="margin-top:8px">저장한 뒤 「데이터 검토 시트 만들기」를 눌러야 엑셀 「이관 스킬 입력」 탭에 들어갑니다.</p></div>`
+  :`<div class="box"><h3>데이터 검토 시트</h3><p class="tip">고객사가 저장하면 1분 뒤 저절로 만들어집니다. 지금 바로 만들 수도 있습니다.</p><div class="obact" style="margin-top:10px"><button type="button" class="btn ghost" data-obreview="${esc(id)}">데이터 검토 시트 만들기</button></div></div>`}
+  <div class="box"><h3>짝 · 원래 화면</h3>
+   <div class="obact"><select id="obPick" aria-label="연동 준비 고객사 고르기"><option value="">연동 준비 고객사 고르기…</option>${(OB.rows||[]).filter(x=>!used.has(x.id)||x.id===obId(id)).map(x=>`<option value="${esc(x.id)}"${x.id===obId(id)?" selected":""}>${esc(x.name)} · ${obGot(x)}/${+x.total||0}</option>`).join("")}</select><button type="button" class="btn ghost" data-oblink="${esc(id)}">짝 바꾸기</button><button type="button" class="chip" data-obunlink="${esc(id)}">짝 끊기</button></div>
+   <p class="src" style="margin-top:12px">${ad?`<a href="${esc(ad)}" target="_blank" rel="noopener">원래 연동 준비 화면 열기 ↗</a>`:""}${/^https:\/\//.test(d.sheet||"")?` · <a href="${esc(d.sheet)}" target="_blank" rel="noopener">받은 계정 시트 열기 ↗</a>`:""}</p></div>
+ </div>`;
+}
+/* 위쪽 「연동 준비」 탭: 담당 고객사 전부를 한 표로 + 고객이 보낸 것 한 줄씩 */
+function obInbox(){
+ const out=[];
+ for(const id of custIds()){if(!isMyCust(id))continue;const d=obDoc(id);if(!d)continue;for(const c of obCards(d))if(c.st.s==="sent")out.push({id,d,c})}
+ return out.sort((a,b)=>(a.c.st.at||0)-(b.c.st.at||0));
+}
+function obBadge(){const n=custIds().filter(isMyCust).reduce((a,id)=>a+(+obRow(id)?.sent||0),0),e=$("#tabObN");if(e){e.textContent=n;e.hidden=!n}}
+function renderOb(){
+ const v=$("#vOb");
+ if(!OB&&!obErr){v.innerHTML=`<p class="empty">연동 준비를 불러오는 중…</p>`;return}
+ if(obErr||!OB.on){v.innerHTML=`<p class="empty">${obErr?`연동 준비 숫자를 받지 못했습니다(${esc(obErr)}).`:"운영 보드 뒷단이 아직 연동 준비 페이지와 이어지지 않았습니다."} <button type="button" class="chip" data-obfresh>다시 불러오기</button></p>`;return}
+ const mine=custIds().filter(isMyCust),linked=mine.filter(id=>obRow(id)),none=mine.filter(id=>!obRow(id));
+ const inbox=obInbox(),redo=linked.reduce((a,id)=>a+(+obRow(id).redo||0),0),closed=linked.filter(id=>stageOf(id)===3&&!p3On(id));
+ const used=new Set(custIds().map(obId).filter(Boolean)),lone=(OB.rows||[]).filter(r=>!used.has(r.id));
+ const bar=r=>{const t=+r.total||1;return `<div class="prog" title="확인됨 ${+r.ok||0} · 확인 대기 ${+r.sent||0} · 다시 요청 ${+r.redo||0} / 전체 ${+r.total||0}"><i class="ok" style="width:${100*(+r.ok||0)/t}%"></i><i class="sent" style="width:${100*(+r.sent||0)/t}%"></i><i class="redo" style="width:${100*(+r.redo||0)/t}%"></i></div>`};
+ const row=id=>{const r=obRow(id),d=obDoc(id),st=stageOf(id);
+  return `<tr class="rowlink" data-go="${esc(id)}/cards"><td><b>${esc(cname(id))}</b>${custs[id].noname?` <span class="nn">이름 금지</span>`:""}</td><td><span class="st s-n">${st}단계</span></td>
+  <td>${d?qaBadges(d):esc(obQa(r))}</td>
+  <td><div style="display:flex;gap:8px;align-items:center"><span class="n" style="min-width:3.2em">${obGot(r)}/${+r.total||0}</span>${bar(r)}</div></td>
+  <td class="n">${+r.sent?`<span class="st s-w">${+r.sent}</span>`:"0"}</td><td class="n">${+r.redo?`<span class="st s-b">${+r.redo}</span>`:"0"}</td>
+  <td>${p3On(id)?`<span class="st s-d">열림</span>`:`<span class="st ${st===3?"s-b":"s-t"}">닫힘</span>${st===3?` <button type="button" class="chip" data-obp3="${esc(id)}">열기</button>`:""}`}</td>
+  <td class="src">${esc((r.updated||"").slice(5))}</td><td><button type="button" class="chip" data-obcopy="${esc(id)}">링크 복사</button></td></tr>`};
+ v.innerHTML=`
+ <div class="obgrid" style="margin-top:0">
+  <div class="obn${inbox.length?" warn":""}"><b>${inbox.length}</b><span>확인할 것 (고객이 보낸 계정)</span></div>
+  <div class="obn${redo?" hot":""}"><b>${redo}</b><span>다시 요청해 기다리는 것</span></div>
+  <div class="obn${closed.length?" hot":""}"><b>${closed.length}</b><span>계약 끝인데 연동 계정이 닫힌 곳</span></div>
+  <div class="obn${none.length?" warn":""}"><b>${none.length}</b><span>연동 준비 페이지가 없는 담당 고객사</span></div>
+ </div>
+ <div class="panel"><div class="ph"><h2>확인할 것<span class="cnt">${inbox.length}</span></h2><p class="hint">고객사가 보낸 계정입니다. 줄을 누르면 받은 값이 펼쳐지고, 그 자리에서 <b>확인됨</b> 또는 <b>다시 요청</b>(받은 것 · 안 된 이유 · 부탁할 것)을 누릅니다. 먼저 온 것이 위입니다.</p></div>
+  <div style="padding:6px 14px 14px">${inbox.map(x=>obCardHTML(x.id,x.d,x.c,true)).join("")||`<p class="empty" style="padding-left:4px">지금 확인할 것이 없습니다.</p>`}</div></div>
+ <div class="sech"><h2>고객사별</h2><p>담당 ${mine.length}곳 · 줄을 누르면 그 고객사의 계정 카드로 갑니다.</p><button type="button" class="btn ghost" style="margin-left:auto" data-acopen>+ 고객사 더하기</button></div>
+ <div class="panel" style="padding:4px 16px 10px"><table class="stack"><thead><tr><th>고객사</th><th>단계</th><th>질문</th><th>계정 카드 (받음 / 전체)</th><th class="n">확인 대기</th><th class="n">다시 요청</th><th>계약 후 계정</th><th>마지막 변경</th><th></th></tr></thead><tbody>
+  ${linked.map(row).join("")}
+  ${none.map(id=>`<tr><td><b>${esc(cname(id))}</b>${custs[id].noname?` <span class="nn">이름 금지</span>`:""}</td><td><span class="st s-n">${stageOf(id)}단계</span></td><td colspan="6" class="src">연동 준비 페이지 없음${stageOf(id)===3?" — 계약 끝난 곳입니다":""}</td><td><button type="button" class="chip" data-obmknav="${esc(id)}">만들기</button></td></tr>`).join("")}
+ </tbody></table>
+ ${lone.length?`<p class="src" style="margin-top:10px">운영 보드 고객사와 잇지 않은 연동 준비 페이지 ${lone.length}개 — ${lone.map(r=>esc(r.name)).join(" · ")}</p>`:""}</div>
+ <p class="src" style="margin-top:12px">숫자 기준 ${esc(obAt())} · 1분마다 새로 받습니다. <button type="button" class="chip" data-obfresh>새로 불러오기</button></p>`;
+}
+
+/* 고객사에 보낼 요청 글: 아직 안 온 카드와 다시 요청한 카드만, 짧게 */
+function obReqText(id){
+ const d=obDoc(id);if(!d)return"";
+ const todo=obCards(d).filter(c=>c.st.s==="todo"||c.st.s==="redo");
+ if(!todo.length)return"";
+ const lk=obLink(id);
+ return `연동 준비 페이지에 아직 ${todo.length}가지가 남아 있습니다.\n`+todo.map(c=>{const m=missOf(c).map(r=>r.l);const ck=c.st.checks||{};return `- ${c.p} · ${c.t}`+(c.st.s==="redo"?` (다시 부탁드립니다: ${ck.why||""} → ${ck.ask||""})`:m.length?` (남은 칸: ${m.slice(0,4).join(", ")}${m.length>4?" 외 "+(m.length-4)+"개":""})`:"")}).join("\n")+(lk?`\n${lk}`:"");
+}
+/* ---------- 고객사 더하기 ----------
+   운영 보드 문서(customers/<id>)를 새로 만든다. ax brands 등록(gl-brands)은 화면이 직접 못 하므로
+   문서에 ax:{state:"wait", rows:[만들 행]} 로 남기고, 세션이 미리보기 → 승인 → 저장한 뒤 done 으로 바꾼다 */
+const acVal=i=>($("#"+i)?.value||"").trim();
+function acIds(){const en=acVal("acEn").replace(/[^A-Za-z0-9]/g,""),ben=(acVal("acBen")||acVal("acEn")).replace(/[^A-Za-z0-9]/g,"").toLowerCase(),cc=acVal("acCc").replace(/[^A-Za-z]/g,"").toLowerCase();
+ return {board:en.toLowerCase(),cust:en?"b_"+en.toUpperCase():"",brand:ben&&cc.length===2?"b_"+ben+cc:"",ben,cc:cc.toUpperCase()}}
+function acHint(){const i=acIds(),e=$("#acIds");if(!e)return;
+ e.textContent=$("#acAx")?.checked?(i.cust?`ax 에 만들 행 — 고객사 ${i.cust}${i.brand?` · 브랜드 ${i.brand} (${i.cc})`:" · 브랜드는 영문 이름과 국가를 적으면 정해집니다"}. 같은 이름이 ax 에 이미 있는지는 세션이 등록할 때 확인합니다.`:"ax 에 등록하려면 회사 영문 이름이 필요합니다."):"ax brands 에는 등록하지 않습니다."}
+function acOpen(){
+ /* 계약 명의 보기는 판에 있는 값에서 뽑는다(많이 쓰는 순) — 화면 코드에 회사 이름을 적어 두지 않는다 */
+ const cnt={};for(const c of custIds()){const e=(custs[c].entity||"").trim();if(e)cnt[e]=(cnt[e]||0)+1}
+ const ents=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(!ents.length)ents.push("");
+ $("#addc").innerHTML=`<div class="askb"><h3>고객사 더하기</h3>
+ <p>이미 있는 고객사는 보드 맨 아래 「담당 아님 고객사」에서 단계를 고르면 담당으로 올라옵니다. 여기서는 판에 없는 곳을 새로 더합니다.</p>
+ <div class="acg" style="margin-top:12px">
+  <label class="obfl">고객사(회사) 이름<input id="acName" maxlength="60" placeholder="예) 에이크미" autocomplete="off"></label>
+  <label class="obfl">회사 영문 이름<input id="acEn" maxlength="30" placeholder="예) acme" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <label class="obfl">브랜드 이름<input id="acBrand" maxlength="60" placeholder="비우면 회사 이름과 같게" autocomplete="off"></label>
+  <label class="obfl">브랜드 영문 이름 · 국가<span style="display:grid;grid-template-columns:minmax(0,1fr) 4.5em;gap:6px"><input id="acBen" maxlength="30" placeholder="비우면 회사 영문과 같게" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="브랜드 영문 이름"><input id="acCc" maxlength="2" value="KR" aria-label="국가 코드"></span></label>
+  <label class="obfl">단계<select id="acStage">${STAGES.map(([n,l])=>`<option value="${n}">${n}단계 · ${esc(l)}</option>`).join("")}</select></label>
+  <label class="obfl">계약 명의<select id="acEntity">${ents.map(x=>`<option>${esc(x)}</option>`).join("")}</select></label>
+  <label class="obfl">고객 창구<input id="acClient" maxlength="80" placeholder="예) 홍길동 팀장" autocomplete="off"></label>
+  <label class="obfl">소통 채널<input id="acTalk" maxlength="80" placeholder="슬랙 채널 id(C0…) 또는 카톡 방 제목" autocomplete="off"></label>
+ </div>
+ <div class="obfl" style="margin-top:14px"><span>서비스</span><div class="obck">${OB_SVC.map(([k,l])=>`<label><input type="checkbox" id="acSvc-${k}"${k==="ai"?" checked":""}> ${esc(l)}</label>`).join("")}</div></div>
+ <label class="obck1" style="margin-top:14px"><input type="checkbox" id="acNoname"> 우리 회사 이름을 쓰지 않는 고객사</label>
+ <label class="obck1" style="margin-top:6px;display:flex"><input type="checkbox" id="acOb" checked> 연동 준비 페이지(질문지)도 이어서 만들기</label>
+ <label class="obck1" style="margin-top:6px;display:flex"><input type="checkbox" id="acAx" checked> ax brands 에 등록 (gl-brands) — 「등록 대기」로 남기고 세션이 등록합니다</label>
+ <p class="src" id="acIds" style="margin-top:8px"></p><p class="obmsg" id="acMsg" role="alert" hidden></p></div>
+ <div class="askf"><button type="button" class="btn ghost" data-acx>닫기</button><button type="button" class="btn" data-acgo>더하기</button></div>`;
+ acHint();$("#addc").showModal();$("#acName").focus();
+}
+async function acGo(btn){
+ const say=m=>{const e=$("#acMsg");e.textContent=m;e.hidden=!m};
+ const name=acVal("acName"),brand=acVal("acBrand")||name,ids=acIds(),ax=$("#acAx").checked,cs=$("#acNoname").checked,talk=acVal("acTalk");
+ if(!obNm(name))return say("고객사 이름을 적어 주세요.");
+ const same=custIds().find(c=>obNm(custs[c].name)===obNm(name)||obNm(custs[c].co)===obNm(name));
+ if(same)return say(`「${custs[same].name}」이(가) 이미 판에 있습니다. ${isMyCust(same)?"담당 고객사입니다.":"보드 맨 아래 「담당 아님 고객사」에서 단계를 고르면 담당으로 올라옵니다."}`);
+ if(ax&&!ids.cust)return say("ax 에 등록하려면 회사 영문 이름이 필요합니다 (예: acme).");
+ if(ax&&!ids.brand)return say("브랜드 국가를 두 글자로 적어 주세요 (예: KR).");
+ const id=ids.board&&!custs[ids.board]&&!["board","cal","ob"].includes(ids.board)?ids.board:"c"+Date.now().toString(36);
+ const svc={},lines={};
+ for(const [k] of OB_SVC)if($("#acSvc-"+k).checked){if(PB[k]?.order?.length)lines[k]=PB[k].order.map(n=>({n,s:"t",t:""}));else svc[k]="범위 미정"}
+ if(PB.bill?.order?.length)lines.bill=PB.bill.order.map(n=>({n,s:"t",t:""}));
+ const doc={name,ord:Math.max(0,...custIds().map(c=>+custs[c].ord||0))+1,stage:+acVal("acStage")||1,flag:"",co:name,brands:brand,entity:acVal("acEntity"),noname:cs,client:acVal("acClient"),talk,ours:"용석",
+  svc,cond:"",sched:[],recv:[],notes:[],dec:[],lines,links:[],chk:{},log:[{at:stamp(),m:"운영 보드에서 고객사 더함"}],created:TODAY,updatedAt:new Date().toISOString()};
+ if(ax)doc.ax={state:"wait",at:stamp(),rows:[{id:ids.cust,korean:name,kind:"고객사",parent:"b_csai"},{id:ids.brand,korean:brand,kind:"브랜드",parent:ids.cust,country:ids.cc,name:ids.ben}],...(talk?(/^C[0-9A-Z]{8,}$/.test(talk)?{slack:talk}:{kakao:talk}):{})};
+ btn.disabled=true;
+ try{await db.doc("customers/"+id).set(doc)}catch(err){btn.disabled=false;return say("더하지 못했습니다("+(err?.code||"오류")+")")}
+ const ob=$("#acOb").checked;$("#addc").close();toast(`「${name}」 — ${doc.stage}단계에 더했습니다.${ax?" ax brands 는 등록 대기로 남겼습니다.":""}`);
+ if(ob&&OB?.on)obMkOpen(id);else location.hash="c-"+id;
+}
+function axText(id){const c=custs[id],a=c?.ax;if(!a)return"";
+ return `gl-brands 로 ax brands 에 등록해 줘 (운영 보드 고객사 ${id}).\n`+(a.rows||[]).map(r=>`- ${r.kind}: ${r.korean} · ${r.id}${r.country?` · ${r.country}`:""}${r.kind==="브랜드"?` · 상위 ${r.parent}${r.name?` · 영문 ${r.name}`:""}`:""}`).join("\n")+(a.slack?`\n- 슬랙 채널: ${a.slack}`:"")+(a.kakao?`\n- 카톡 방: ${a.kakao}`:"")+`\n등록이 끝나면 운영 보드 customers/${id} 의 ax.state 를 done 으로 바꿔 줘.`}
+document.addEventListener("click",async e=>{const t=e.target;
+ if(t.closest("[data-acopen]")){if(!db){status("저장소에 연결되지 않았습니다.",true);return}acOpen();return}
+ if(t.closest("[data-acx]")){$("#addc").close();return}
+ const go=t.closest("[data-acgo]");if(go){acGo(go);return}
+ const ac=t.closest("[data-axcopy]");if(ac){const txt=axText(ac.dataset.axcopy);if(!txt)return;try{await navigator.clipboard.writeText(txt);toast("세션에 붙여 넣을 말을 복사했습니다.")}catch(err){window.prompt("복사해 주세요",txt)}return}});
+document.addEventListener("input",e=>{if(e.target.closest?.("#addc"))acHint()});
+document.addEventListener("change",e=>{if(e.target.closest?.("#addc"))acHint()});
 
 /* ---------- 고객사 카드 ---------- */
 function nextPromise(c){
@@ -688,8 +1054,9 @@ function renderCust(id){
   <div class="row"><span><span class="k">회사</span>${esc(c.co)}</span>${c.brands?`<span><span class="k">브랜드</span>${esc(c.brands)}</span>`:""}<span><span class="k">계약 명의</span>${esc(c.entity||"제너러티브랩")}</span></div>
   <div class="row"><span><span class="k">고객 창구</span>${esc(c.client)}</span></div>
   <div class="row"><span><span class="k">소통</span>${esc(c.talk)}</span><span><span class="k">우리 담당</span>${esc(c.ours)}</span></div>
+  ${c.ax?`<div class="row" style="align-items:center"><span><span class="k">ax brands</span><span class="st ${c.ax.state==="done"?"s-d":"s-w"}">${c.ax.state==="done"?"등록됨":"등록 대기"}</span> ${(c.ax.rows||[]).map(r=>`${esc(r.kind)} ${esc(r.korean)} <span class="src">${esc(r.id)}</span>`).join(" · ")}</span>${c.ax.state!=="done"?`<button type="button" class="chip" data-axcopy="${esc(id)}">세션에 시킬 말 복사</button>`:""}</div>`:""}
  </div>
- ${obBoxHTML(id)}
+ ${subtabsHTML(id)}${ctab==="cards"?obCardsTab(id):ctab==="qa"?obQaTab(id):ctab==="set"?obSetTab(id):`${obRow(id)?obSumHTML(id):obBoxHTML(id)}
  <div class="sec two">
   <div class="box"><h3>열린 일 (${open.length})</h3>${open.length?open.map(([tid,t])=>rowHTML(tid,t,false)).join(""):`<p class="empty">열린 일이 없습니다.</p>`}</div>
   <div class="box"><h3>다음 할 일 — 단계 체크리스트 기준</h3>${nexts?`<ul class="nx">${nexts}</ul>`:`<p class="empty">진행 중인 단계가 없습니다.</p>`}<p class="tip" style="margin-top:6px">누르면 아래 진척도의 그 단계 카드로 갑니다.</p></div>
@@ -711,24 +1078,26 @@ function renderCust(id){
   <div class="box"><h3>결정 이력</h3>${dec.length?`<ul class="plain">${dec.map(d=>`<li><b>${esc(d.d)}</b> ${esc(d.t)}</li>`).join("")}</ul>`:`<p class="empty">없습니다.</p>`}</div>
  </div>
  <div class="sec box"><h3>메모</h3><form class="memo" id="memoForm" data-cid="${esc(id)}"><input name="m" placeholder="통화 · 카톡 뒤에 한 줄 (예: 12/10 고객 통화 — 데모 워크스페이스 공유함)" aria-label="메모" required><button class="btn" type="submit">남기기</button></form><div class="log">${log.slice().reverse().map(l=>`<div><time>${esc(l.at)}</time>${esc(l.m)}</div>`).join("")}</div>
- ${Array.isArray(c.links)&&c.links.length?`<p class="src" style="margin-top:12px">${c.links.map(l=>/^https:\/\//.test(l.u||"")?`<a href="${esc(l.u)}">${esc(l.l)}</a>`:esc(l.l)).join(" · ")}</p>`:""}</div>`;
+ ${Array.isArray(c.links)&&c.links.length?`<p class="src" style="margin-top:12px">${c.links.map(l=>/^https:\/\//.test(l.u||"")?`<a href="${esc(l.u)}">${esc(l.l)}</a>`:esc(l.l)).join(" · ")}</p>`:""}</div>`}`;
 }
 
 function route(){
  const h=location.hash.replace("#","");
- const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal")};
- if(h.startsWith("c-")){const nv=decodeURIComponent(h.slice(2));if(nv!==view)sel=null;view=nv;show("cust");$("#pick").value=view;if(ready.c)renderCust(view);window.scrollTo(0,0)}
+ const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#vOb").hidden=v!=="ob";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal");$("#tabOb").classList.toggle("on",v==="ob")};
+ if(h.startsWith("c-")){const [nv,tb]=decodeURIComponent(h.slice(2)).split("/");const nt=["cards","qa","set"].includes(tb)?tb:"main";const moved=nv!==view;if(moved){sel=null;obRedo=null;obQ=""}
+  view=nv;ctab=nt;show("cust");$("#pick").value=view;if(ready.c)renderCust(view);if(moved)window.scrollTo(0,0)}
+ else if(h==="ob"){view="ob";show("ob");$("#pick").value="";renderOb()}
  else if(h==="cal"){view="cal";show("cal");$("#pick").value="";renderCal()}
  else{view="board";show("board");$("#pick").value="";renderBoard()}
 }
-function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");if(view==="board")renderBoard();else if(view==="cal")renderCal();else{
- const a=document.activeElement,fid=a&&a.id&&a.id.startsWith("obF")?a.id:"",ss=fid?a.selectionStart:null;   // 만들기 폼에 적는 중이면 다시 그린 뒤 그 칸으로
- renderCust(view);fillPickers();$("#pick").value=view;
+function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");obBadge();if(view==="board")renderBoard();else if(view==="cal")renderCal();else{
+ const a=document.activeElement,fid=a&&a.id&&/^ob[FRSQ]/.test(a.id)?a.id:"",ss=fid?a.selectionStart:null;   // 폼에 적는 중이면 다시 그린 뒤 그 칸으로
+ if(view==="ob")renderOb();else{renderCust(view);fillPickers();$("#pick").value=view}
  if(fid){const n=document.getElementById(fid);if(n){n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(err){}}}}}
 
 document.addEventListener("click",async e=>{
  if(e.target.closest("select,.mseg,input,summary"))return;
- const go=e.target.closest("[data-go]");if(go){location.hash="c-"+go.dataset.go;return}
+ const go=e.target.closest("[data-go]");if(go){if(e.target.closest("button:not([data-go]),a"))return;location.hash="c-"+go.dataset.go;return}
  const f=e.target.closest("[data-f]");if(f){filt=f.dataset.f;renderBoard();return}
  const jp=e.target.closest("[data-jump]");if(jp){e.preventDefault();document.getElementById(jp.dataset.jump)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});return}
  const pk=e.target.closest("[data-pick]");if(pk){sel=sel===pk.dataset.pick?null:pk.dataset.pick;renderCust(view);if(sel)document.getElementById("card-"+sel.replace(":","-"))?.scrollIntoView({block:"nearest"});return}
@@ -747,7 +1116,7 @@ document.addEventListener("click",async e=>{
 });
 /* 연동 준비: 새로 불러오기 · 고객사 링크 복사 · 짝 잇기/끊기(고객사 문서 ob.id) */
 document.addEventListener("click",async e=>{
- if(e.target.closest("[data-obfresh]")){loadOb(true);return}
+ if(e.target.closest("[data-obfresh]")){obdSig="";loadOb(true);loadObDocs();return}
  /* 연동 준비 페이지 만들기: 폼 열기 · 닫기 · 곳 고르기 · 같은 이름 페이지와 잇기 · 만들기 */
  const omk=e.target.closest("[data-obmk]");if(omk){obMk=omk.dataset.obmk;obF=obFormInit(obMk);renderCust(view);$("#obFname")?.focus();loadObPlats().then(()=>{if(obMk)rerender()});return}
  if(e.target.closest("[data-obmkx]")){if(obMkBusy)return;obMk="";obF=null;renderCust(view);return}
@@ -760,8 +1129,8 @@ document.addEventListener("click",async e=>{
   if(bad){f.msg=bad;renderCust(view);return}
   const anySvc=OB_SVC.some(([k])=>f.svc[k]),svc=anySvc?Object.fromEntries(OB_SVC.map(([k])=>[k,f.svc[k]?"on":"off"])):{};
   obMkBusy=true;f.msg="";renderCust(view);
-  try{const j=await window.opsObNew("customers/"+id,{name,open:f.open,u,p:pw,plain:!!f.plain,svc,selected:f.sel});
-   obMade[id]={loginId:j.loginId||u,pwSame:!!j.pwSame,warn:j.warn||""};obMk="";obF=null;obMkBusy=false;await loadOb(true)}
+  try{const j=await window.opsObNew("customers/"+id,{name,open:f.open,u,p:pw,plain:!!f.plain,svc,selected:f.sel,p3:!!f.p3});
+   obMade[id]={loginId:j.loginId||u,pwSame:!!j.pwSame,warn:j.warn||""};obMk="";obF=null;obMkBusy=false;obdSig="";await loadOb(true);loadObDocs()}
   catch(err){obMkBusy=false;if(obF)obF.msg=(err?.message&&err.message!==err.code?err.message:"만들지 못했습니다("+(err?.code||"오류")+")");if(err?.code==="ob-dup"||err?.code==="ob-linked")await loadOb(true)}
   rerender();return}
  const cp=e.target.closest("[data-obcopy]");
@@ -771,10 +1140,45 @@ document.addEventListener("click",async e=>{
  const ul=e.target.closest("[data-obunlink]");
  if(ul&&db){const id=ul.dataset.obunlink;if(!confirm(`${cname(id)} 의 연동 준비 짝을 끊을까요? (연동 준비 페이지 쪽은 그대로입니다)`))return;ul.disabled=true;if(!await saveCust(id,{ob:{__delete__:true}}))ul.disabled=false;return}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches?.(".ccard"))location.hash="c-"+e.target.dataset.go});
+/* 연동 준비 통합: 카드 펼치기 · 거르기 · 확인됨 · 다시 요청 · 계약 후 열기 · 설정 */
+document.addEventListener("click",async e=>{
+ const t=e.target,K=s=>{const i=s.indexOf("|");return [s.slice(0,i),s.slice(i+1)]};
+ const fs=t.closest("[data-obflset]");if(fs){obFl={s:fs.dataset.obflset,ph:"all",pri:"all"};return}   // 링크는 그대로 따라간다
+ const fl=t.closest("[data-obfl]");if(fl){const [g,v]=fl.dataset.obfl.split(":");obFl[g]=v;rerender();return}
+ const ck=t.closest("[data-obchk]");if(ck){const [cid,rest]=K(ck.dataset.obchk),[card,f,v]=rest.split("|");ck.disabled=true;await obSave(cid,{status:{[card]:{checks:{[f]:v}}}});return}
+ const ok=t.closest("[data-obok]");if(ok){const [cid,card]=K(ok.dataset.obok);ok.disabled=true;await obSave(cid,{status:{[card]:{s:"ok",okAt:Date.now()}}},"확인됨으로 바꿨습니다.");return}
+ const un=t.closest("[data-obun]");if(un){const [cid,card]=K(un.dataset.obun);un.disabled=true;await obSave(cid,{status:{[card]:{s:"sent",okAt:null}}},"확인 대기로 되돌렸습니다.");return}
+ const rd=t.closest("[data-obredo]");if(rd){const [cid,card]=K(rd.dataset.obredo);obRedo={cid,card,got:"",why:"",ask:""};obOpen[rd.dataset.obredo]=true;rerender();$("#obRgot")?.focus();return}
+ if(t.closest("[data-obredox]")){obRedo=null;rerender();return}
+ const rg=t.closest("[data-obredogo]");if(rg&&obRedo){const {cid,card,got,why,ask:as}=obRedo;
+  if(!got.trim()||!why.trim()||!as.trim()){toast("받은 것 · 안 된 이유 · 부탁할 것을 모두 적어 주세요.",true);return}
+  rg.disabled=true;if(await obSave(cid,{status:{[card]:{s:"redo",checks:{got:got.trim(),why:why.trim(),ask:as.trim(),at:stamp()}}}},"다시 요청으로 바꿨습니다. 고객사 화면의 그 카드에 이유가 보입니다.")){obRedo=null;rerender()}else rg.disabled=false;return}
+ const p3=t.closest("[data-obp3]");if(p3){askP3(p3.dataset.obp3,false);return}
+ const p3x=t.closest("[data-obp3x]");if(p3x){const id=p3x.dataset.obp3x;const k=await ask(`<h3>${esc(cname(id))} — 계약 후 연동 계정을 다시 닫을까요?</h3><p>닫으면 고객사 화면에서 계약 후 카드가 숨겨집니다. 이미 받은 값은 지워지지 않습니다.</p>`,[{l:"그대로 두기",ghost:1},{l:"닫기"}]);if(k===1)await obSave(id,{phase3:{open:false}},"계약 후 연동 계정을 닫았습니다.");return}
+ const mk=t.closest("[data-obmknav]");if(mk){obMkOpen(mk.dataset.obmknav);return}
+ const mg=t.closest("[data-obmig]");if(mg){const id=mg.dataset.obmig;mg.disabled=true;if(!await obSave(id,{mig:{cut:($("#obSmigcut")?.value||"").replace("T"," "),ct:($("#obSmigct")?.value||"").trim()},slug:($("#obSslug")?.value||"").trim().toLowerCase()},"이관 스킬에 넘길 값을 저장했습니다."))mg.disabled=false;return}
+ const rv=t.closest("[data-obreview]");if(rv&&window.opsObReview){rv.disabled=true;const was=rv.textContent;rv.textContent="만드는 중…";
+  try{const j=await window.opsObReview(obId(rv.dataset.obreview));toast(`데이터 검토 시트를 ${(j.urls||[]).length}곳에 올렸습니다.`)}catch(err){toast("만들지 못했습니다("+(err?.code||"오류")+")",true)}rv.disabled=false;rv.textContent=was;return}
+ if(t.closest("[data-obpw]")){obPw=!obPw;rerender();return}
+ const ca=t.closest("[data-obcopyall]");if(ca){const id=ca.dataset.obcopyall,d=obDoc(id),lg=d?.login||{},u=obLink(id);if(!u)return;
+  const txt=`연동 준비 페이지입니다.\n${u}`+(lg.id?`\n아이디 ${lg.id} / 비밀번호 ${lg.pw||""}`:"");try{await navigator.clipboard.writeText(txt);toast("링크 · 아이디 · 비밀번호를 복사했습니다.")}catch(err){window.prompt("복사해 주세요",txt)}return}
+ const rq=t.closest("[data-obreq]");if(rq){const txt=obReqText(rq.dataset.obreq);if(!txt){toast("남은 카드가 없습니다.");return}try{await navigator.clipboard.writeText(txt);toast("남은 것 요청 글을 복사했습니다.")}catch(err){window.prompt("복사해 주세요",txt)}return}
+ const op=t.closest("[data-obopen]");if(op&&!t.closest("button,a,input,select")){const k=op.dataset.obopen;obOpen[k]=!obOpen[k];if(!obOpen[k]&&obRedo&&k===obRedo.cid+"|"+obRedo.card)obRedo=null;rerender();return}
+});
+document.addEventListener("input",e=>{const t=e.target;
+ if(obRedo&&t.id==="obRgot")obRedo.got=t.value;else if(obRedo&&t.id==="obRwhy")obRedo.why=t.value;else if(obRedo&&t.id==="obRask")obRedo.ask=t.value;
+ else if(t.id==="obQ"){obQ=t.value;const d=obDoc(view),l=$("#obQlist");if(d&&l)l.innerHTML=obQaListHTML(d)}});
+document.addEventListener("change",async e=>{const t=e.target;
+ if(t.dataset&&t.dataset.obsvcset){const [id,k]=t.dataset.obsvcset.split(":");t.disabled=true;if(!await obSave(id,{svc:{[k]:t.checked?"on":"off"}},`${OBSV.find(x=>x[0]===k)[1]} — ${t.checked?"켰습니다":"껐습니다"}.`)){t.checked=!t.checked;t.disabled=false}return}
+ if(t.id==="obSplain"){t.disabled=true;if(!await obSave(view,{plain:t.checked},t.checked?"이름 없는 주소로 나가게 했습니다.":"회사 주소로 나가게 했습니다.")){t.checked=!t.checked;t.disabled=false}return}
+ if(t.id==="obSopen"&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){await obSave(view,{open:t.value},"오픈 예정일을 바꿨습니다.");return}});
+document.addEventListener("toggle",e=>{const t=e.target;if(t.classList?.contains("qsec")&&!obQ.trim()){if(t.open)obSec.add(t.dataset.sec);else obSec.delete(t.dataset.sec)}},true);
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches?.(".ccard"))location.hash="c-"+e.target.dataset.go;
+ if((e.key==="Enter"||e.key===" ")&&e.target.matches?.(".obch")){e.preventDefault();const k=e.target.dataset.obopen;obOpen[k]=!obOpen[k];rerender();document.querySelector(`[data-obopen="${CSS.escape(k)}"]`)?.focus()}});
 document.addEventListener("change",async e=>{
  const sg=e.target.closest("select[data-stage]");
- if(sg){if(!db)return;const id=sg.dataset.stage,v=+sg.value;sg.disabled=true;if(!await saveCust(id,{stage:v||null}))sg.disabled=false;return}
+ if(sg){if(!db)return;const id=sg.dataset.stage,v=+sg.value;sg.disabled=true;if(!await saveCust(id,{stage:v||null})){sg.disabled=false;return}
+  if(v===3)askP3(id,true);return}   // 계약 후 단계로 옮기면 「계약 후 연동 계정을 여시겠습니까?」
  const ck=e.target.closest("input[data-ck]");
  if(ck){if(!db)return;const [k,i,j]=ck.dataset.ck.split(":").map((v,n)=>n?+v:v);const c=custs[view];if(!c)return;const st=c.lines[k][i],its=itemsOf(k,st.n);
   const chk={...(c.chk||{})};chk[ikey(k,st.n,j)]=ck.checked?stamp():null;
@@ -788,7 +1192,7 @@ document.addEventListener("change",async e=>{
 document.addEventListener("input",e=>{const t=e.target;if(!obF||!t.id||!t.id.startsWith("obF"))return;
  if(t.id==="obFname"){obF.name=t.value;const d=$("#obFdup");if(d)d.innerHTML=obDupHTML();const b=$("[data-obmkgo]");if(b)b.disabled=!!obDup(obF.name).length||obMkBusy}
  else if(t.id==="obFu")obF.u=t.value;else if(t.id==="obFp")obF.p=t.value;else if(t.id==="obFopen")obF.open=t.value});
-document.addEventListener("change",e=>{const t=e.target;if(!obF)return;if(t.dataset&&t.dataset.obsvc)obF.svc[t.dataset.obsvc]=t.checked;else if(t.id==="obFplain")obF.plain=t.checked;else if(t.id==="obFopen")obF.open=t.value});
+document.addEventListener("change",e=>{const t=e.target;if(!obF)return;if(t.dataset&&t.dataset.obsvc)obF.svc[t.dataset.obsvc]=t.checked;else if(t.id==="obFplain")obF.plain=t.checked;else if(t.id==="obFp3")obF.p3=t.checked;else if(t.id==="obFopen")obF.open=t.value});
 document.addEventListener("toggle",e=>{if(e.target.id==="obFplats"&&obF)obF.po=e.target.open},true);
 document.addEventListener("submit",async e=>{
  e.preventDefault();if(!db){status("저장소에 연결되지 않아 저장할 수 없습니다.",true);return}
@@ -809,10 +1213,13 @@ window.addEventListener("hashchange",route);
  const fail=err=>{clearTimeout(timer);status("데이터를 받지 못했습니다: "+(err?.code||"오류"),true)};
  db.doc("meta/info").onSnapshot(s=>{if(s.exists){const d=s.data();$("#asof").textContent=`데이터 기준 ${d.asOf||""} · 오늘 ${md(TODAY)}`}else $("#asof").textContent=`오늘 ${md(TODAY)}`},()=>{});
  db.doc("meta/playbook").onSnapshot(s=>{PB=s.exists?s.data():{};ready.p=true;rerender()},()=>{ready.p=true;rerender()});
+ /* 연동 준비 질문 이름표 · 카드 단계 · 곳 목록(tools/ob_meta.js 가 연동 준비 화면 파일에서 뽑아 넣는다) */
+ db.doc("meta/obmeta").onSnapshot(s=>{if(s.exists){OBM=s.data();rerender()}},()=>{});
  db.collection("customers").onSnapshot(s=>{custs={};for(const d of s.docs)custs[d.id]=d.data();if(!s.metadata.fromCache)clearTimeout(timer);ready.c=true;if(s.empty&&!s.metadata.fromCache)status("아직 고객사 데이터가 없습니다.");rerender()},fail);
  db.collection("tasks").onSnapshot(s=>{tasks={};for(const d of s.docs)tasks[d.id]=d.data();ready.t=true;rerender()},fail);
- loadOb();setInterval(()=>{if(!document.hidden)loadOb()},60000);
+ loadOb();loadObDocs();setInterval(()=>{if(!document.hidden){loadOb();loadObDocs()}},60000);
 })();
+if(window.OPS_CFG?.sample)$("#sample").hidden=false;
 route();
 }
 </script>

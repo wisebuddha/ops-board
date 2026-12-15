@@ -94,6 +94,13 @@
   // 연동 준비 페이지를 새로 만들고 고객사 문서 ob.id 로 잇는다. 뒷단이 문서를 고쳤으니 목록을 다시 받는다
   window.opsObNew = function (path, data) { return call({ op: "obnew", path: path, data: data }).then(function (j) { return refresh().then(function () { return j; }, function () { return j; }); }); };
 
+  // 연동 준비 문서(질문 답 · 계정 카드 · 설정)를 이은 고객사만큼 한 번에 받는다. 뒷단이 연동 준비 get 을 대신 부른다(비밀 값은 오지 않는다)
+  window.opsObDocs = function () { return call({ op: "obdocs" }); };
+  // 연동 준비 문서에서 보낸 칸만 고친다(카드 확인됨 · 다시 요청, 계약 후 계정 열기, 서비스, 로그인, 이관 값 …). rev 가 다르면 conflict
+  window.opsObPut = function (id, data) { return call({ op: "obput", id: id, data: data }); };
+  // 데이터 검토 시트를 지금 만든다
+  window.opsObReview = function (id) { return call({ op: "obreview", id: id }); };
+
   function start() {
     hideGate();
     whoami();

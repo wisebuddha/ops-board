@@ -19,7 +19,7 @@ import board  # noqa: E402
 
 OWNERS = {"나", "고객", "대표님", "FDE", "툴콜", "플랫폼", "아톡", "고객성공팀"}
 CODES = {"d", "n", "w", "b", "t", "x"}
-BOARD_ONLY = {"customers": {"stage", "ob"}, "tasks": {"mine", "mineAt"}}  # 판에서만 바꾸는 칸
+BOARD_ONLY = {"customers": {"stage", "ob", "ax"}, "tasks": {"mine", "mineAt"}}  # 판에서만 바꾸는 칸
 NOW = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 
 args = [a for a in sys.argv[1:] if a != "--go"]

@@ -1,6 +1,10 @@
 """이 PC 에서 운영 보드 시험: 화면 + 가짜 뒷단(Code.js 와 같은 규칙)을 http://localhost:4190 에 띄운다.
 
-  python tools/dev.py <데이터 폴더>    # customers.json · tasks.json · meta.json (dump 형식). 쓰기는 메모리에만
+  python tools/dev.py <데이터 폴더> [<연동 준비 사진 폴더>]   # customers.json · tasks.json · meta.json (dump 형식). 쓰기는 메모리에만
+
+연동 준비 사진 폴더(snap.json = 연동 준비 list · get 을 읽기만 해서 받아 둔 것, meta.json = 질문 이름표 · 카드 단계 · 곳 목록)를 주면
+op "ob" 가 그 사진의 숫자를 내고, 운영 보드 안에서 질문 답 · 계정 카드를 보고 고치는 op 셋(obdocs · obput · obreview)이 켜진다.
+고친 것은 메모리에만 남고 연동 준비 뒷단에는 아무것도 보내지 않는다.
 
 op "ob"(연동 준비 list 대리)는 가짜 숫자를 낸다: 고객사 문서에 ob.id 가 있는 곳마다 id 로 정한 숫자 한 줄 + 짝 없는 줄 하나.
 op "obnew"(연동 준비 페이지 만들기)는 가짜로 만든다: 메모리의 가짜 연동 준비 목록에 한 줄 더하고 고객사 문서 ob.id 를 잇는다.
@@ -76,11 +80,61 @@ def ob_new(req):
     if same: return {"ok": False, "code": "ob-dup", "message": "연동 준비에 같은 이름 「%s」이(가) 이미 있습니다. 새로 만들지 말고 「잇기」로 이어 주세요" % "」 「".join(same)}
     i = uuid.uuid4().hex[:12]
     OB_MADE[i] = {"id": i, "name": name, "token": uuid.uuid4().hex[:24], "updated": datetime.now().strftime("%Y-%m-%d %H:%M"), "total": 0, "sent": 0, "ok": 0, "redo": 0, "qa": "todo", "answered": 0, "phase3": False}
-    print("가짜 obnew", p, json.dumps(d, ensure_ascii=False), flush=True)
+    if SNAP is not None:
+        svc = {k: v for k, v in (d.get("svc") or {}).items() if v in ("on", "off")}
+        SNAP["docs"][i] = {"id": i, "name": name, "token": OB_MADE[i]["token"], "open": d.get("open", ""), "due": "", "slug": "", "brands": [], "plain": bool(d.get("plain")),
+                           "selected": list(d.get("selected") or []), "status": {}, "cards": {}, "answers": {}, "qa": {"s": "todo", "at": None}, "ask": True, "svc": svc,
+                           "phase3": {"open": bool(d.get("p3")), "at": datetime.now().strftime("%Y-%m-%d") if d.get("p3") else "", "other": 2}, "mig": {"cut": "", "ct": ""},
+                           "login": {"id": u, "pw": pw or u, "on": True}, "rev": 2, "created": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "updated": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+                           "sheet": "", "acc": {"gid": None, "rows": {}}}
+        OB_MADE.pop(i)
+    print("가짜 obnew", p, json.dumps({k: v for k, v in d.items() if k != "p"}, ensure_ascii=False), flush=True)
     w = write([{"op": "update", "path": p, "data": {"ob": {"id": i}}}])
     return {"ok": True, "id": i, "loginId": u, "pwSame": not pw, "warn": "", "rev": w["rev"]}
 
+# ---------- 연동 준비 사진(읽기만 해서 받아 둔 것) 위에서 도는 가짜: 고친 것은 메모리에만 ----------
+SNAP = None; OBMETA = {}
+if len(sys.argv) > 2:
+    _d = pathlib.Path(sys.argv[2])
+    SNAP = json.loads((_d / "snap.json").read_text(encoding="utf-8"))
+    OBMETA = json.loads((_d / "meta.json").read_text(encoding="utf-8")) if (_d / "meta.json").exists() else {}
+
+def ob_row(d):
+    cards = d.get("cards") or {}; st = d.get("status") or {}
+    n = lambda s: sum(1 for c in cards if (st.get(c) or {}).get("s") == s)
+    return {"id": d["id"], "name": d.get("name", ""), "token": d.get("token", ""), "updated": (d.get("updated") or "")[:16].replace("T", " "),
+            "total": len(cards), "sent": n("sent"), "ok": n("ok"), "redo": n("redo"), "qa": (d.get("qa") or {}).get("s", "todo"),
+            "answered": len(d.get("answers") or {}), "phase3": bool((d.get("phase3") or {}).get("open"))}
+
+def ob_docs():
+    if not SNAP: return {"ok": False, "code": "ob-off", "message": "연동 준비 사진 없이 띄운 시험 서버입니다"}
+    return {"ok": True, "at": datetime.now(timezone.utc).isoformat(), "docs": SNAP["docs"], "meta": OBMETA}
+
+def ob_put(req):
+    """내부 put 흉내: 보낸 칸만 바꾼다. status 는 카드마다 합치고, phase3 · svc · mig · login 은 묶음을 합친다."""
+    if not SNAP: return {"ok": False, "code": "ob-off"}
+    d = SNAP["docs"].get(req.get("id")); data = req.get("data") or {}
+    if not d: return {"ok": False, "code": "not-found"}
+    if data.get("rev") != d.get("rev"): return {"ok": False, "code": "conflict", "message": "그사이 문서가 바뀌었습니다"}
+    for cid, patch in (data.get("status") or {}).items():
+        cur = d.setdefault("status", {}).setdefault(cid, {"s": "todo", "items": {}, "checks": {}})
+        chk = patch.pop("checks", None)
+        cur.update(patch)
+        if isobj(chk): cur["checks"] = {**(cur.get("checks") or {}), **chk}
+    for k in ("phase3", "svc", "mig", "login"):
+        if isobj(data.get(k)): d[k] = {**(d.get(k) or {}), **data[k]}
+    if isobj(data.get("phase3")) and d["phase3"].get("open") and not d["phase3"].get("at"): d["phase3"]["at"] = datetime.now().strftime("%Y-%m-%d")
+    for k in ("name", "open", "due", "slug", "plain", "selected", "ask"):
+        if k in data: d[k] = data[k]
+    d["rev"] = d.get("rev", 0) + 1; d["updated"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    print("가짜 obput", d.get("name"), json.dumps({k: v for k, v in data.items() if k != "login"}, ensure_ascii=False)[:300], flush=True)
+    return {"ok": True, "doc": d, "row": ob_row(d)}
+
 def ob_list():
+    site = "http://localhost:%d/obfake/" % PORT
+    if SNAP:
+        seen = set(SNAP["docs"]); rows = [ob_row(d) for d in SNAP["docs"].values()] + [r for r in SNAP["list"] if r["id"] not in seen] + list(OB_MADE.values())
+        return {"ok": True, "on": True, "at": datetime.now(timezone.utc).isoformat(), "rows": rows, "site": site, "sitePlain": "https://plain.example.invalid/", "admin": site + "admin.html"}
     rows = []
     ids = [d["data"]["ob"]["id"] for p, d in DOCS.items() if p.startswith("customers/") and isobj(d["data"].get("ob")) and d["data"]["ob"].get("id") and d["data"]["ob"]["id"] not in OB_MADE]
     for n, i in enumerate(ids + ["fa11e0000000"]):
@@ -90,7 +144,6 @@ def ob_list():
                      "total": total, "sent": sent, "ok": ok, "redo": redo, "qa": "sent" if h[4] % 2 else "todo",
                      "answered": h[5] % 60, "phase3": bool(h[6] % 2)})
     rows += list(OB_MADE.values())
-    site = "http://localhost:%d/obfake/" % PORT
     return {"ok": True, "on": True, "at": datetime.now(timezone.utc).isoformat(), "rows": rows, "site": site, "sitePlain": "https://plain.example.invalid/", "admin": site + "admin.html"}
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -98,7 +151,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.startswith("/config.js"):
-            b = b'window.OPS_CFG={api:"/api",clientId:"dev",devToken:"dev"};'
+            b = b'window.OPS_CFG={api:"/api",clientId:"dev",devToken:"dev",sample:%s};' % (b"true" if SNAP else b"false")
             self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.end_headers(); self.wfile.write(b); return
         if self.path.startswith("/private"): self.send_error(404); return
         if self.path.startswith("/obfake/data.js"):
@@ -113,6 +166,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         elif req["op"] == "write": res = write(req["ops"])
         elif req["op"] == "ob": res = ob_list()
         elif req["op"] == "obnew": res = ob_new(req)
+        elif req["op"] == "obdocs": res = ob_docs()
+        elif req["op"] == "obput": res = ob_put(req)
+        elif req["op"] == "obreview": res = {"ok": True, "urls": ["https://drive.example.invalid/가짜-데이터검토시트.xlsx"], "missing": []} if SNAP else {"ok": False, "code": "ob-off"}
         else: res = {"ok": False, "code": "bad-op"}
         b = json.dumps(res, ensure_ascii=False).encode("utf-8")
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)

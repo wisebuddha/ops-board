@@ -5,7 +5,7 @@
 - 화면: 이 저장소(GitHub Pages, 공개). **데이터 · 요금 · 체크리스트는 여기에 없다** — 화면 코드에 넣지 않는다.
 - 데이터: 회사 구글 계정 시트 「운영 보드 데이터」에 붙은 Apps Script 웹앱(`backend/`). 구글 로그인 → 시트 「허용 명단」에 있는 계정만 읽고 쓴다. 뒷단을 고치면 `clasp push` 후 새 버전 배포(yongseok.lee@ 로그인).
 - 세션(Claude) 읽기 · 쓰기: `python tools/board.py ...` (키는 `private/`, 저장소에 안 올라감).
-- 이 PC 시험: `python tools/dev.py <데이터 폴더>` → http://localhost:4190 (쓰기는 메모리에만).
+- 이 PC 시험: `python tools/dev.py <데이터 폴더> [연동 준비 사진 폴더]` → http://localhost:4190 (쓰기는 메모리에만). 둘째 폴더(`snap.json` · `meta.json`)를 주면 연동 준비 문서도 흉내 낸다.
 
 ## 화면
 
@@ -13,16 +13,25 @@
 - **고객사 단계**: 세 칸 — 1 제로톡 이관 및 데이터 검토 · 2 데이터 검토 이후 대기 · 3 계약 후 질문지 생성. 카드에 다음 할 일 · 고객 약속일 · 막힌 것. 카드 오른쪽 위에서 단계를 바꾸고, 카드를 누르면 상세판.
 - **연동 준비**(12/10~, 보기만): 연동 준비 페이지 숫자를 운영 보드 뒷단이 대신 받아 온다(op `ob`, 30초 캐시, 저장 안 함). 고객사 문서 `ob.id`(연동 준비 고객사 id)로 짝짓는다. 카드에 한 줄(받음 · 확인 대기 · 다시 요청 · 질문 답), 상세판에 「연동 준비」 칸(숫자 · 계약 후 계정 · 연동 준비 화면 열기 · 고객사 링크 복사 · 짝 잇기/끊기), 내 할 일 맨 위에 계산 줄(「고객이 보낸 것 확인 N건」 · 「다시 요청 N건 기다림」). 연동 준비 주소 · 내부 키는 뒷단 스크립트 속성에만 있다(`backend/Code.js` 의 `obSetup` 위 설명).
 - **연동 준비 페이지 만들기**(12/10~): 아직 짝이 없는 고객사 상세판 「연동 준비」 칸의 「연동 준비 페이지 만들기」 → 이름 · 서비스(제로톡 · 전화 · AI) · 고객사 로그인 아이디/비밀번호(비우면 아이디와 같게) · 오픈 예정일 · 이름 숨김 · 연동할 곳(연동 준비 화면의 `data.js` PLATFORMS 를 글자로 읽어 칩으로)을 받아, 뒷단 op `obnew` 가 연동 준비 `create`(+로그인) · `put`(서비스 · 연동할 곳 · 이름 숨김)을 대신 부르고 그 id 를 `ob.id` 로 잇는다. 같은 이름(괄호 · 주식회사 · 빈칸 무시)이 연동 준비에 있거나 이미 이은 고객사면 만들지 않고 「잇기」를 권한다(뒷단도 잠근 채 다시 확인). 카드 고르기 · 브랜드 · 보내 주실 날은 연동 준비 화면에서 이어서. 비밀번호는 뒷단이 돌려주지 않는다(「아이디와 같음」 표시만).
+- **연동 준비 합치기**(12/15~): 연동 준비 내부 화면이 하던 일을 운영 보드 안에서 한다.
+  - 위쪽 「연동 준비」 탭: 고객이 보낸 계정 「확인할 것」 목록(바로 확인됨 · 다시 요청) + 고객사별 표.
+  - 상세판 탭 넷: 현황 · 할 일 / 계정 카드 / 질문 답 / 설정 · 링크.
+  - 단계를 3으로 바꾸면 「계약 후 연동 계정을 여시겠습니까?」 창(페이지가 없으면 「만드시겠습니까?」).
+  - 뒷단 op `obdocs`(이어진 페이지의 문서) · `obput`(보낸 칸만 고침 — 확인됨 · 다시 요청 · 계약 후 계정 · 서비스 · 이관 값 · 이름 숨김 · 오픈 예정일) · `obreview`(데이터 검토 시트 만들기). 고객사 문서에 `ob.id` 로 이어진 페이지만 다룬다. 받은 비밀번호 · 키 값은 지금처럼 오지 않고 「받음 · 시트에서 보기」 링크만 나온다.
+  - 질문 이름표 · 카드 단계(계약 전/후) · 곳 목록은 문서 `meta/obmeta`. 연동 준비 질문 · 카드를 고치면 `node tools/ob_meta.js <연동 준비 onboarding-prototype 폴더> private/ops_obmeta.json` → `python tools/board.py write private/ops_obmeta.json` 으로 다시 넣는다(판이 다르면 「질문 답」 탭에 안내가 뜬다).
+  - 연동할 곳 더하고 빼기 · 대신 적기 · 로그인 바꾸기는 아직 연동 준비 내부 화면에서 한다.
+  - 시험: `node tools/test_ob.js <연동 준비 onboarding-prototype/backend 폴더>` — 진짜 연동 준비 뒷단 코드(가짜 Apps Script 위)에 붙여 obnew · obdocs · obput 을 돌린다.
+- **고객사 더하기**(12/15~): 보드 「고객사 단계」 머리의 「+ 고객사 더하기」. 판에 없는 고객사를 새로 넣고, 이어서 연동 준비 페이지 만들기 폼을 연다. ax brands 등록(gl-brands)은 화면이 못 하므로 문서에 `ax:{state:"wait", rows:[고객사 행, 브랜드 행], slack|kakao}` 로 남기고, 세션이 gl-brands 로 등록한 뒤 `ax.state` 를 `done` 으로 바꾼다(상세판 머리 · 내 할 일에 「등록 대기」 줄).
 - **담당 아님 고객사**: 맨 아래 접힘. 지우지 않고 숨겨 둔 곳. 여기서 「담당으로」 단계를 고르면 위로 올라온다.
 
 ## 데이터 모양
 
-- `customers/<id>`: name · ord · **stage**(1·2·3 = 담당, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk
+- `customers/<id>`: name · ord · **stage**(1·2·3 = 담당, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · **ax**(`{state:"wait"|"done", rows}` ax brands 등록) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk
 - `tasks/<id>`: cust · title · owner · due · pr · status · doneAt · note · created · **mine**(y 맞음 · n 아님 · u 모르겠음, 없으면 확인 필요) · mineAt
 - `meta/info.asOf`, `meta/playbook`(단계별 체크리스트)
 - 쓰기: `python tools/board.py write ops.json` — ifVersion 필수, update 는 깊은 합치기(배열은 통째로 바뀜).
 
-**판에서 용석님이 누른 값이 정본이다.** `stage` · `ob` · `mine` · `mineAt` 은 최신화가 절대 쓰지 않는다(`apply_refresh.py` 가 빼 버림). 그밖의 칸도 기준 dump 뒤 판에서 고친 문서는 통째로 건너뛴다.
+**판에서 용석님이 누른 값이 정본이다.** `stage` · `ob` · `ax` · `mine` · `mineAt` 은 최신화가 절대 쓰지 않는다(`apply_refresh.py` 가 빼 버림). 그밖의 칸도 기준 dump 뒤 판에서 고친 문서는 통째로 건너뛴다.
 
 ## 「최신화해줘」 한 마디로 도는 순서
 
