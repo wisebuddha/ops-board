@@ -26,7 +26,7 @@
 
 ## 데이터 모양
 
-- `customers/<id>`: name · ord · **stage**(1·2·3 = 담당, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · **ax**(`{state:"wait"|"done", rows}` ax brands 등록) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk
+- `customers/<id>`: name · ord · **stage**(1~6 = 담당 — 계약 전 1 검토 · 2 미팅 대기 · 3 고객 결정 대기 / 계약 후 4 준비물 받기 · 5 개발 중 · 6 배포 후, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · **ax**(`{state:"wait"|"done", rows}` ax brands 등록) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk
 - `tasks/<id>`: cust · title · owner · due · pr · status · doneAt · note · created · **mine**(y 맞음 · n 아님 · u 모르겠음, 없으면 확인 필요) · mineAt
 - `meta/info.asOf`, `meta/playbook`(단계별 체크리스트)
 - 쓰기: `python tools/board.py write ops.json` — ifVersion 필수, update 는 깊은 합치기(배열은 통째로 바뀜).
@@ -38,7 +38,7 @@
 세션은 아래를 차례로 한다. 판에 쓰는 건 7번 하나뿐이다.
 
 1. **기준 내려받기(백업 겸)** — `python tools/board.py dump private/now` (이전 것은 `private/bak/<날짜>` 로 옮겨 둔다). `meta/info.asOf` 를 보고 기준 시각을 정한다.
-2. **담당 확인** — `private/now/customers.json` 에서 `stage` 가 1·2·3 인 곳만 읽는다(지금 7곳). 다른 고객사는 손대지 않는다.
+2. **담당 확인** — `private/now/customers.json` 에서 `stage` 가 1~6 인 곳만 읽는다(지금 7곳). 다른 고객사는 손대지 않는다.
 3. **일꾼 띄우기** — 담당 고객사를 2~3곳씩 묶어 일꾼(서브에이전트)에게 `private/refresh_brief.md` 를 그대로 주고, 맨 위에 기준 시각 · 지금 시각 · 맡은 id · 출력 폴더(스크래치)를 붙인다. 일꾼은 슬랙 · 카톡 S3 · 세션 기록을 **읽기만** 해서 `out_<묶음>.json` 을 낸다.
 4. **검사(안 씀)** — `python tools/apply_refresh.py private/now <출력 폴더>/out_*.json`. 담당 아님 · 판에서 고친 문서 · 판 전용 칸(stage · mine)은 알아서 빠진다. 「문제」가 있으면 해당 out 을 고치거나 버린다.
 5. **용석님께 요약** — 고객사별로 바뀌는 것 한두 줄, 새 할 일, 「단계 바꿀 만함」 제안(evidence 에 적힌 것)을 보여 준다. 단계는 용석님이 판에서 바꾼다.

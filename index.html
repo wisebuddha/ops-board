@@ -11,7 +11,7 @@
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
 /* 운영 보드 — 담당 고객사만 보는 판
-   위: 내 할 일(마감 순, 「정말 내 일인지」 확정) / 아래: 고객사 3단계 세로 칸 / 맨 아래: 담당 아님(접힘)
+   위: 내 할 일(마감 순, 「정말 내 일인지」 확정) / 아래: 고객사 6단계 세로 칸(계약 전 1~3 · 계약 후 4~6) / 맨 아래: 담당 아님(접힘)
    색: 회사 파랑 #0F80FC · 하늘 #EEF5FF · 흰 바탕. 글꼴: Pretendard */
 :root{color-scheme:light;
 --blue:#0F80FC;--blue-d:#0A63C9;--sky:#EEF5FF;--sky2:#DCEAFF;
@@ -103,6 +103,9 @@ details.more[open]>summary::before{content:"▾ "}
 .sech{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:30px 0 12px}
 .sech p{margin:0;font-size:13px;color:var(--sub)}
 .lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.lgh{display:flex;align-items:baseline;gap:10px;margin:18px 2px 8px;font-size:13px;color:var(--sub)}
+.lgh b{font-size:14px;color:var(--ink)}
+.lgh:first-child{margin-top:0}
 .lanec{background:var(--sky);border-radius:14px;padding:12px;min-height:240px}
 .lh{display:flex;align-items:center;gap:8px;padding:2px 4px 4px}
 .lh .no{width:22px;height:22px;border-radius:999px;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
@@ -355,7 +358,7 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
  </div>
 
  <div class="sech"><h2>고객사 단계</h2><p>카드를 누르면 상세판, 오른쪽 위에서 단계를 바꿉니다.</p><button type="button" class="btn ghost" style="margin-left:auto" data-acopen>+ 고객사 더하기</button></div>
- <div class="lanes" id="lanes"></div>
+ <div id="lanes"></div>
 
  <details class="more panel others" id="dOthers"><summary>담당 아님 고객사 <span id="cOthers"></span></summary>
   <div style="padding:0 6px 10px"><table class="stack" id="oTable"><thead><tr><th>고객사</th><th>한 줄</th><th class="n">열린 일</th><th>담당으로</th></tr></thead><tbody></tbody></table></div>
@@ -381,7 +384,15 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
 {
 const LINES=[["ai","AI 상담"],["phone","전화 · IVR"],["zt","제로톡 이관 · 연동"],["bill","계약 · 청구"]];
 const SVCN={ai:"AI",phone:"전화",zt:"제로톡",bill:"계약"};
-const STAGES=[[1,"제로톡 이관 및 데이터 검토","이관하거나 데이터를 검토하는 곳"],[2,"데이터 검토 이후 대기","검토 끝 — 고객 선택 · 답을 기다리는 곳"],[3,"계약 후 질문지 생성","계약 끝 — 질문지 → 구축 → 오픈"]];
+/* 단계 여섯(12/16 정함): 계약 전 1~3 · 계약 후 4~6. [번호, 이름, 하는 일, 다음 칸으로 넘어가는 때] */
+const STAGES=[[1,"계약 전 검토","검토용 계정 받기 · 데이터 검토(수집 · 분류 · 자동화율) · 제로톡 이관 검토, 미팅 날짜 제안","미팅 날짜가 확정되면 2"],
+ [2,"미팅 대기","날짜 잡힌 미팅을 기다림 · 미팅 자료 준비","미팅을 하면 3"],
+ [3,"미팅 후 고객 결정 대기","미팅 결과로 견적을 보내고 고객 답을 기다림","계약 · 견적 수락하면 4"],
+ [4,"계약 후 · 준비물 받기","연동 준비 페이지로 질문 답 · 계정 받기, 로그인 확인, 1차 질문지","처음 받을 것을 다 받아 만드는 팀에 넘기면 5"],
+ [5,"개발 중","FDE · 툴콜 · 플랫폼팀이 만들고 테스트 · 고객 QA","실제 고객 문의가 넘어오면(실배포 · 전환 · 착신전환) 6"],
+ [6,"배포 후","운영 중 — 고객성공팀",""]];
+const SGRP=[["계약 전",[1,2,3]],["계약 후",[4,5,6]]];
+const AFTER=4;   // 이 단계부터 계약 후
 const SN={t:"아직",n:"진행 중",w:"남 기다림",b:"막힘",d:"끝",x:"해당 없음"};
 const MINE={y:"내 일 맞음",n:"아님",u:"모르겠음"};
 const ME="나",CEO="대표님";
@@ -411,7 +422,8 @@ const status=(t,bad)=>{const s=$("#status");s.textContent=t;s.classList.toggle("
 const isLate=t=>t.status!=="done"&&t.due&&t.due<TODAY;
 const isSoon=t=>t.status!=="done"&&t.due&&t.due>=TODAY&&t.due<=TOM;
 const cname=id=>custs[id]?.name||id||"";
-const stageOf=id=>{const s=+custs[id]?.stage;return s>=1&&s<=3?s:0};
+const stageOf=id=>{const s=+custs[id]?.stage;return s>=1&&s<=STAGES.length?s:0};
+const isAfter=id=>stageOf(id)>=AFTER;
 const isMyCust=id=>stageOf(id)>0;
 /* 내 할 일: 담당 고객사 + 열린 일 + (공이 나 · 「아님」 안 누름) 또는 「맞음」을 누른 일 */
 const inMy=t=>t.status!=="done"&&isMyCust(t.cust)&&(t.mine==="y"||(t.owner===ME&&t.mine!=="n"));
@@ -498,7 +510,7 @@ function oblineHTML(id){
  if(!obId(id)||!OB?.on)return"";
  const r=obRow(id);
  if(!r)return `<div class="obl"><span class="ol">연동 준비</span><span class="x">짝지은 id 를 연동 준비 목록에서 못 찾음</span></div>`;
- return `<div class="obl" title="연동 준비 페이지 숫자 · ${esc(r.name)}"><span class="ol">연동 준비</span><span>받음 <b>${obGot(r)}/${+r.total||0}</b></span>${+r.sent?`<span class="warn">확인 대기 <b>${+r.sent}</b></span>`:""}${+r.redo?`<span class="hot">다시 요청 <b>${+r.redo}</b></span>`:""}<span${r.qa==="sent"?' class="ok"':""}>${r.qa==="sent"?"<b>질문 답 보냄</b>":esc(obQa(r))}</span>${stageOf(id)===3&&!p3On(id)?`<span class="hot"><b>계약 후 계정 닫힘</b></span>`:""}</div>`;
+ return `<div class="obl" title="연동 준비 페이지 숫자 · ${esc(r.name)}"><span class="ol">연동 준비</span><span>받음 <b>${obGot(r)}/${+r.total||0}</b></span>${+r.sent?`<span class="warn">확인 대기 <b>${+r.sent}</b></span>`:""}${+r.redo?`<span class="hot">다시 요청 <b>${+r.redo}</b></span>`:""}<span${r.qa==="sent"?' class="ok"':""}>${r.qa==="sent"?"<b>질문 답 보냄</b>":esc(obQa(r))}</span>${isAfter(id)&&!p3On(id)?`<span class="hot"><b>계약 후 계정 닫힘</b></span>`:""}</div>`;
 }
 /* 내 할 일 맨 위: 연동 준비에서 계산한 줄(저장 안 함). 담당 고객사 중 짝지은 곳만 */
 function obTodo(){
@@ -508,7 +520,7 @@ function obTodo(){
  for(const id of custIds()){if(!isMyCust(id))continue;const r=obRow(id);if(!r)continue;
   if(+r.sent)out.push({id,t:`고객이 보낸 것 확인 ${+r.sent}건`,k:"sent"});
   if(+r.redo)out.push({id,t:`다시 요청 ${+r.redo}건 기다림`,k:"redo"});
-  if(stageOf(id)===3&&!p3On(id))out.push({id,t:"계약 끝(3단계)인데 계약 후 연동 계정이 닫혀 있음",k:"p3"});}
+  if(isAfter(id)&&!p3On(id))out.push({id,t:"계약 후 단계인데 계약 후 연동 계정이 닫혀 있음",k:"p3"});}
  return out;
 }
 function obTodoHTML(){
@@ -525,7 +537,7 @@ function obFormInit(id){
  const c=custs[id]||{},nm=String(c.name||"").replace(/\s*[(（][^)）]*[)）]\s*/g," ").trim()||String(c.name||id);
  const op=(Array.isArray(c.sched)?c.sched:[]).filter(x=>x&&/오픈/.test(x.w||"")).map(x=>x.toldDate||x.intDate||"").filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=TODAY).sort()[0];
  const u=nm.toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,40),sv=c.svc&&typeof c.svc==="object"?c.svc:{};
- return {name:nm,open:op||iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+28)),u:u.length>=2?u:"",p:"",plain:!!c.noname,svc:Object.fromEntries(OB_SVC.map(([k])=>[k,!!sv[k]])),sel:[],po:false,msg:"",p3:stageOf(id)===3};
+ return {name:nm,open:op||iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+28)),u:u.length>=2?u:"",p:"",plain:!!c.noname,svc:Object.fromEntries(OB_SVC.map(([k])=>[k,!!sv[k]])),sel:[],po:false,msg:"",p3:isAfter(id)};
 }
 /* 연동할 곳 목록은 연동 준비 화면이 쓰는 data.js 의 PLATFORMS 를 글자로 받아 읽는다(실행하지 않음) */
 async function loadObPlats(){
@@ -583,7 +595,7 @@ function obBoxHTML(id){
   <div class="obn${+r.sent?" warn":""}"><b>${+r.sent||0}</b><span>확인 대기 (고객이 보냄)</span></div>
   <div class="obn${+r.redo?" hot":""}"><b>${+r.redo||0}</b><span>다시 요청</span></div>
   <div class="obn${r.qa==="sent"?" ok":""}"><b>${r.qa==="sent"?"보냄":+r.answered?(+r.answered)+"개":"아직"}</b><span>${r.qa==="sent"?`AI 질문 답 · ${+r.answered||0}개`:"AI 질문 답 (작성 중)"}</span></div>
-  <div class="obn${r.phase3?" ok":""}"><b>${r.phase3?"열림":"닫힘"}</b><span>계약 후 계정 (3단계)</span></div>
+  <div class="obn${r.phase3?" ok":""}"><b>${r.phase3?"열림":"닫힘"}</b><span>계약 후 연동 계정</span></div>
  </div>
  <div class="obact">${ad?`<a class="btn" href="${esc(ad)}" target="_blank" rel="noopener">연동 준비 화면 열기 ↗</a>`:""}${lk?`<button type="button" class="btn ghost" data-obcopy="${esc(id)}">고객사 링크 복사${c.noname?" (이름 없는 주소)":""}</button>`:""}<button type="button" class="chip" data-obfresh>새로 불러오기</button><span class="src">숫자 기준 ${esc(obAt())} · 30초마다 새로</span></div>
  <details class="more" style="margin-top:10px;border-top:1px solid var(--line2)"><summary style="padding-left:0">짝 바꾸기</summary><div class="obact" style="padding-bottom:4px">${pick}</div></details></div>`;
@@ -687,16 +699,16 @@ function ask(html,actions){
   const h=e=>{const b=e.target.closest("[data-ask]");if(b)fin(+b.dataset.ask)},cl=()=>fin(-1);
   askEnd=fin;dg.addEventListener("click",h);dg.addEventListener("close",cl);if(!dg.open)dg.showModal();dg.querySelector("[data-ask]:last-child")?.focus()});
 }
-/* 계약 후 연동 계정(3단계 카드)을 열지 묻는다. moved = 방금 3단계로 옮긴 참 */
+/* 계약 후 연동 계정(연동 준비 3단계 카드)을 열지 묻는다. moved = 방금 계약 후 단계(4~)로 옮긴 참 */
 async function askP3(id,moved){
  const nm=esc(cname(id)),r=obRow(id),d=obDoc(id);
  if(!obId(id)||(!r&&OB?.on)){
-  const k=await ask(`<h3>${nm} — 연동 준비 페이지가 아직 없습니다</h3><p>${moved?"3단계(계약 후)로 옮겼습니다. ":""}계약 뒤에는 연동 계정(주문관리 · 택배사 · ERP 등)을 받아야 합니다. 지금 연동 준비 페이지를 만드시겠습니까?</p><p class="src">만들 때 「계약 후 연동 계정도 바로 열기」가 켜진 채로 열립니다.</p>`,[{l:"나중에",ghost:1},{l:"페이지 만들기"}]);
+  const k=await ask(`<h3>${nm} — 연동 준비 페이지가 아직 없습니다</h3><p>${moved?"계약 후 단계로 옮겼습니다. ":""}계약 뒤에는 연동 계정(주문관리 · 택배사 · ERP 등)을 받아야 합니다. 지금 연동 준비 페이지를 만드시겠습니까?</p><p class="src">만들 때 「계약 후 연동 계정도 바로 열기」가 켜진 채로 열립니다.</p>`,[{l:"나중에",ghost:1},{l:"페이지 만들기"}]);
   if(k===1)obMkOpen(id);return}
  if(p3On(id)){if(!moved)toast("계약 후 연동 계정은 이미 열려 있습니다.");return}
  const a=d?.answers||{},cat=OBM.cat||[];
  const tools=Object.keys(a).filter(k=>/^infra\./.test(k)&&a[k]==="1").map(k=>((cat.find(x=>x[0]===k)||[])[2]||k).split(" — ").pop()+(a[k+".d"]?` (${a[k+".d"]})`:""));
- const k=await ask(`<h3>${nm} — 계약 후 연동 계정을 여시겠습니까?</h3><p>${moved?"3단계(계약 후)로 옮겼습니다. ":""}열면 고객사 화면에 <b>계약 후 받는 연동 계정 카드</b>가 나타나고, 그때부터 기한을 셉니다.</p>${tools.length?`<p>고객사가 질문지 「쓰는 도구」에서 고른 곳 — <b>${tools.map(esc).join(" · ")}</b></p>`:`<p class="src">고객사가 질문지 「쓰는 도구」를 아직 고르지 않았습니다. 열어 두면 고르는 대로 카드가 나타납니다.</p>`}<p class="src">나중에 「설정 · 링크」 탭에서 다시 닫을 수 있습니다.</p>`,[{l:"나중에",ghost:1},{l:"열기"}]);
+ const k=await ask(`<h3>${nm} — 계약 후 연동 계정을 여시겠습니까?</h3><p>${moved?"계약 후 단계로 옮겼습니다. ":""}열면 고객사 화면에 <b>계약 후 받는 연동 계정 카드</b>가 나타나고, 그때부터 기한을 셉니다.</p>${tools.length?`<p>고객사가 질문지 「쓰는 도구」에서 고른 곳 — <b>${tools.map(esc).join(" · ")}</b></p>`:`<p class="src">고객사가 질문지 「쓰는 도구」를 아직 고르지 않았습니다. 열어 두면 고르는 대로 카드가 나타납니다.</p>`}<p class="src">나중에 「설정 · 링크」 탭에서 다시 닫을 수 있습니다.</p>`,[{l:"나중에",ghost:1},{l:"열기"}]);
  if(k===1)await obSave(id,{phase3:{open:true}},"계약 후 연동 계정을 열었습니다. 고객사 화면에 바로 보입니다.");
 }
 function obMkOpen(id){obMk=id;obF=obFormInit(id);location.hash="c-"+id+"/set";renderCust(id);loadObPlats().then(()=>{if(obMk)rerender()})}
@@ -747,7 +759,7 @@ function obCardHTML(cid,d,c,showCust){
 }
 function p3TileHTML(id){
  const on=p3On(id);
- return `<div class="obn${on?" ok":stageOf(id)===3?" hot":""}"><b>${on?"열림":"닫힘"}</b><span>계약 후 연동 계정${on&&obDoc(id)?.phase3?.at?` · ${esc(md(obDoc(id).phase3.at))} 엶`:""}</span>${on?"":`<button type="button" class="chip" style="margin-top:6px" data-obp3="${esc(id)}">열기</button>`}</div>`;
+ return `<div class="obn${on?" ok":isAfter(id)?" hot":""}"><b>${on?"열림":"닫힘"}</b><span>계약 후 연동 계정${on&&obDoc(id)?.phase3?.at?` · ${esc(md(obDoc(id).phase3.at))} 엶`:""}</span>${on?"":`<button type="button" class="chip" style="margin-top:6px" data-obp3="${esc(id)}">열기</button>`}</div>`;
 }
 /* 상세판 「현황」 탭 맨 위: 숫자 요약 + 탭으로 가는 단추 */
 function obSumHTML(id){
@@ -861,7 +873,7 @@ function renderOb(){
  if(!OB&&!obErr){v.innerHTML=`<p class="empty">연동 준비를 불러오는 중…</p>`;return}
  if(obErr||!OB.on){v.innerHTML=`<p class="empty">${obErr?`연동 준비 숫자를 받지 못했습니다(${esc(obErr)}).`:"운영 보드 뒷단이 아직 연동 준비 페이지와 이어지지 않았습니다."} <button type="button" class="chip" data-obfresh>다시 불러오기</button></p>`;return}
  const mine=custIds().filter(isMyCust),linked=mine.filter(id=>obRow(id)),none=mine.filter(id=>!obRow(id));
- const inbox=obInbox(),redo=linked.reduce((a,id)=>a+(+obRow(id).redo||0),0),closed=linked.filter(id=>stageOf(id)===3&&!p3On(id));
+ const inbox=obInbox(),redo=linked.reduce((a,id)=>a+(+obRow(id).redo||0),0),closed=linked.filter(id=>isAfter(id)&&!p3On(id));
  const used=new Set(custIds().map(obId).filter(Boolean)),lone=(OB.rows||[]).filter(r=>!used.has(r.id));
  const bar=r=>{const t=+r.total||1;return `<div class="prog" title="확인됨 ${+r.ok||0} · 확인 대기 ${+r.sent||0} · 다시 요청 ${+r.redo||0} / 전체 ${+r.total||0}"><i class="ok" style="width:${100*(+r.ok||0)/t}%"></i><i class="sent" style="width:${100*(+r.sent||0)/t}%"></i><i class="redo" style="width:${100*(+r.redo||0)/t}%"></i></div>`};
  const row=id=>{const r=obRow(id),d=obDoc(id),st=stageOf(id);
@@ -869,7 +881,7 @@ function renderOb(){
   <td>${d?qaBadges(d):esc(obQa(r))}</td>
   <td><div style="display:flex;gap:8px;align-items:center"><span class="n" style="min-width:3.2em">${obGot(r)}/${+r.total||0}</span>${bar(r)}</div></td>
   <td class="n">${+r.sent?`<span class="st s-w">${+r.sent}</span>`:"0"}</td><td class="n">${+r.redo?`<span class="st s-b">${+r.redo}</span>`:"0"}</td>
-  <td>${p3On(id)?`<span class="st s-d">열림</span>`:`<span class="st ${st===3?"s-b":"s-t"}">닫힘</span>${st===3?` <button type="button" class="chip" data-obp3="${esc(id)}">열기</button>`:""}`}</td>
+  <td>${p3On(id)?`<span class="st s-d">열림</span>`:`<span class="st ${st>=AFTER?"s-b":"s-t"}">닫힘</span>${st>=AFTER?` <button type="button" class="chip" data-obp3="${esc(id)}">열기</button>`:""}`}</td>
   <td class="src">${esc(obUpd(r.updated))}</td><td><button type="button" class="chip" data-obcopy="${esc(id)}">링크 복사</button></td></tr>`};
  v.innerHTML=`
  <div class="obgrid" style="margin-top:0">
@@ -883,7 +895,7 @@ function renderOb(){
  <div class="sech"><h2>고객사별</h2><p>담당 ${mine.length}곳 · 줄을 누르면 그 고객사의 계정 카드로 갑니다.</p><button type="button" class="btn ghost" style="margin-left:auto" data-acopen>+ 고객사 더하기</button></div>
  <div class="panel" style="padding:4px 16px 10px"><table class="stack"><thead><tr><th>고객사</th><th>단계</th><th>질문</th><th>계정 카드 (받음 / 전체)</th><th class="n">확인 대기</th><th class="n">다시 요청</th><th>계약 후 계정</th><th>마지막 변경</th><th></th></tr></thead><tbody>
   ${linked.map(row).join("")}
-  ${none.map(id=>`<tr><td><b>${esc(cname(id))}</b>${custs[id].noname?` <span class="nn">이름 금지</span>`:""}</td><td><span class="st s-n">${stageOf(id)}단계</span></td><td colspan="6" class="src">연동 준비 페이지 없음${stageOf(id)===3?" — 계약 끝난 곳입니다":""}</td><td><button type="button" class="chip" data-obmknav="${esc(id)}">만들기</button></td></tr>`).join("")}
+  ${none.map(id=>`<tr><td><b>${esc(cname(id))}</b>${custs[id].noname?` <span class="nn">이름 금지</span>`:""}</td><td><span class="st s-n">${stageOf(id)}단계</span></td><td colspan="6" class="src">연동 준비 페이지 없음${isAfter(id)?" — 계약 끝난 곳입니다":""}</td><td><button type="button" class="chip" data-obmknav="${esc(id)}">만들기</button></td></tr>`).join("")}
  </tbody></table>
  ${lone.length?`<p class="src" style="margin-top:10px">운영 보드 고객사와 잇지 않은 연동 준비 페이지 ${lone.length}개 — ${lone.map(r=>esc(r.name)).join(" · ")}</p>`:""}</div>
  <p class="src" style="margin-top:12px">숫자 기준 ${esc(obAt())} · 1분마다 새로 받습니다. <button type="button" class="chip" data-obfresh>새로 불러오기</button></p>`;
@@ -1011,10 +1023,11 @@ function renderBoard(){
  $("#cNot").textContent=`(${nt.length})`;$("#lNot").innerHTML=nt.length?nt.map(([id,t])=>rowHTML(id,t,true)).join(""):`<p class="empty">없습니다.</p>`;
  const dl=doneList();$("#lDone").innerHTML=doneHTML(dl,true);$("#cDone").textContent=`(${dl.length})`;
  const ids=custIds();
- const byS={1:[],2:[],3:[]};for(const id of ids){const s=stageOf(id);if(s)byS[s].push(id)}
+ const byS={};for(const [n] of STAGES)byS[n]=[];for(const id of ids){const s=stageOf(id);if(s)byS[s].push(id)}
  const pk=id=>nextPromise(custs[id])?.toldDate||"9999";
- $("#lanes").innerHTML=STAGES.map(([n,l,d])=>{const arr=byS[n].sort((a,b)=>pk(a)<pk(b)?-1:pk(a)>pk(b)?1:0);
-  return `<section class="lanec" aria-label="${n}단계 ${esc(l)}"><div class="lh"><span class="no">${n}</span><h3>${esc(l)}</h3><span class="n">${arr.length}곳</span></div><p class="ld">${esc(d)}</p>${arr.map(ccardHTML).join("")||`<div class="lempty">이 단계 고객사가 없습니다.</div>`}</section>`}).join("");
+ const lane=([n,l,d,nx])=>{const arr=byS[n].sort((a,b)=>pk(a)<pk(b)?-1:pk(a)>pk(b)?1:0);
+  return `<section class="lanec" aria-label="${n}단계 ${esc(l)}"><div class="lh"><span class="no">${n}</span><h3>${esc(l)}</h3><span class="n">${arr.length}곳</span></div><p class="ld">${esc(d)}${nx?`<br><span style="color:var(--blue)">→ ${esc(nx)}</span>`:""}</p>${arr.map(ccardHTML).join("")||`<div class="lempty">이 단계 고객사가 없습니다.</div>`}</section>`};
+ $("#lanes").innerHTML=SGRP.map(([g,ns])=>`<div class="lgh"><b>${g}</b><span>${ns[0]}~${ns[ns.length-1]}단계 · ${ns.reduce((a,n)=>a+byS[n].length,0)}곳</span></div><div class="lanes">${STAGES.filter(([n])=>ns.includes(n)).map(lane).join("")}</div>`).join("");
  const oth=ids.filter(id=>!isMyCust(id));
  const openN=id=>Object.values(tasks).filter(t=>t.cust===id&&t.status!=="done").length;
  $("#cOthers").textContent=`${oth.length}곳 · 열린 일 ${oth.reduce((a,id)=>a+openN(id),0)}개 — 내 할 일 · 단계에는 안 나옵니다`;
@@ -1239,8 +1252,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches?.("
  if((e.key==="Enter"||e.key===" ")&&e.target.matches?.(".obch")){e.preventDefault();const k=e.target.dataset.obopen;obOpen[k]=!obOpen[k];rerender();document.querySelector(`[data-obopen="${CSS.escape(k)}"]`)?.focus()}});
 document.addEventListener("change",async e=>{
  const sg=e.target.closest("select[data-stage]");
- if(sg){if(!db)return;const id=sg.dataset.stage,v=+sg.value;sg.disabled=true;if(!await saveCust(id,{stage:v||null})){sg.disabled=false;return}
-  if(v===3)askP3(id,true);return}   // 계약 후 단계로 옮기면 「계약 후 연동 계정을 여시겠습니까?」
+ if(sg){if(!db)return;const id=sg.dataset.stage,v=+sg.value,was=stageOf(id);sg.disabled=true;if(!await saveCust(id,{stage:v||null})){sg.disabled=false;return}
+  if(v>=AFTER&&was<AFTER)askP3(id,true);return}   // 계약 전 → 계약 후 단계로 옮기면 「계약 후 연동 계정을 여시겠습니까?」
  const ck=e.target.closest("input[data-ck]");
  if(ck){if(!db)return;const [k,i,j]=ck.dataset.ck.split(":").map((v,n)=>n?+v:v);const c=custs[view];if(!c)return;const st=c.lines[k][i],its=itemsOf(k,st.n);
   const chk={...(c.chk||{})};chk[ikey(k,st.n,j)]=ck.checked?stamp():null;

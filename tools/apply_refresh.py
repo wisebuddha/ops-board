@@ -3,7 +3,7 @@
   python tools/apply_refresh.py <기준 dump 폴더> <out 파일...> [--go]
 
 --go 없으면 검사 결과와 넣을 내용 요약만 보여 준다(판에 안 씀).
-- 담당 고객사(customers/<id>.stage 가 1·2·3)만 받는다. 담당 아님 고객사 건은 건너뛰고 알려 준다.
+- 담당 고객사(customers/<id>.stage 가 1~6)만 받는다. 담당 아님 고객사 건은 건너뛰고 알려 준다.
 - 판에서 용석님이 정하는 칸(stage · ob · mine · mineAt)은 안에 있어도 빼고 넣는다 — 판에서 누른 값이 정본.
 - 기준 dump 이후 판에서 version 이 바뀐 문서(용석님이 고친 것)는 통째로 건너뛰고 알려 준다.
 - lines 단계 이름 · 순서가 바뀌면 거절. owner · status · 상태코드 값 검사.
@@ -30,7 +30,7 @@ base_dir, outs = pathlib.Path(args[0]), args[1:]
 base = {c: json.loads((base_dir / (c + ".json")).read_text(encoding="utf-8")) for c in ("customers", "tasks", "meta")}
 live = board.call({"op": "list"})["docs"]
 
-MINE = {p.split("/")[1] for p, d in live.items() if p.startswith("customers/") and d["data"].get("stage") in (1, 2, 3)}
+MINE = {p.split("/")[1] for p, d in live.items() if p.startswith("customers/") and d["data"].get("stage") in (1, 2, 3, 4, 5, 6)}
 problems, skipped, outside, dropped, ops = [], [], [], [], []
 seen_titles = {(v["data"].get("cust"), v["data"].get("title")) for v in base["tasks"].values()}
 
