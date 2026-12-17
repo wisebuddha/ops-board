@@ -321,6 +321,7 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
   <a class="tab on" id="tabBoard" href="#board">보드</a>
   <a class="tab" id="tabOb" href="#ob">연동 준비<span class="tcnt warn" id="tabObN" hidden></span></a>
   <a class="tab" id="tabCal" href="#cal">일정</a>
+  <a class="tab" id="tabCost" href="#cost">비용</a>
   <select id="pick" aria-label="고객사 상세판 열기"><option value="">고객사 상세판…</option></select>
  </nav>
 </div>
@@ -373,6 +374,7 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
 </section>
 
 <section id="vOb" hidden></section>
+<section id="vCost" hidden></section>
 
 <section id="vCust" hidden></section>
 </main>
@@ -398,6 +400,8 @@ const MINE={y:"내 일 맞음",n:"아님",u:"모르겠음"};
 const ME="나",CEO="대표님";
 /* 단계별 할 일(체크리스트)은 로그인 뒤 저장소 meta/playbook 에서 받는다(내부 정보라 화면 코드에 두지 않음) */
 let PB={};
+/* 비용(표준 단가 · 청구 규칙 · 고객사별 금액 · 정할 것)도 내부 정보라 로그인 뒤 meta/pricing 에서 받는다 */
+let PRICE=null;
 const HOL={"2026-12-25":"성탄절","2027-01-01":"신정","2027-03-01":"삼일절"};
 let db=null,custs={},tasks={},filt="all",view="board",ready={c:false,t:false,p:false};
 let sel=null,calYM=null,custYM={},calF={told:true,int:true,task:true,all:false},calCust="";
@@ -949,7 +953,7 @@ async function acGo(btn){
  if(same)return say(`「${custs[same].name}」이(가) 이미 판에 있습니다. ${isMyCust(same)?"담당 고객사입니다.":"보드 맨 아래 「담당 아님 고객사」에서 단계를 고르면 담당으로 올라옵니다."}`);
  if(ax&&!ids.cust)return say("ax 에 등록하려면 회사 영문 이름이 필요합니다 (예: acme).");
  if(ax&&!ids.brand)return say("브랜드 국가를 두 글자로 적어 주세요 (예: KR).");
- const id=ids.board&&!custs[ids.board]&&!["board","cal","ob"].includes(ids.board)?ids.board:"c"+Date.now().toString(36);
+ const id=ids.board&&!custs[ids.board]&&!["board","cal","ob","cost"].includes(ids.board)?ids.board:"c"+Date.now().toString(36);
  const svc={},lines={};
  for(const [k] of OB_SVC)if($("#acSvc-"+k).checked){svc[k]="범위 미정";if(PB[k]?.order?.length)lines[k]=PB[k].order.map(n=>({n,s:"t",t:""}))}
  if(PB.bill?.order?.length)lines.bill=PB.bill.order.map(n=>({n,s:"t",t:""}));
@@ -1124,6 +1128,7 @@ function renderCust(id){
   <div class="row">${LINES.map(([k,l])=>`<span class="svc${svcOn(k)?" on":""}">${esc(l)}</span>`).join("")}</div>
   <div class="row"><span><span class="k">회사</span>${esc(c.co)}</span>${c.brands?`<span><span class="k">브랜드</span>${esc(c.brands)}</span>`:""}<span><span class="k">계약 명의</span>${esc(c.entity||"제너러티브랩")}</span></div>
   <div class="row"><span><span class="k">고객 창구</span>${esc(c.client)}</span></div>
+  ${costLine(id)}
   <div class="row"><span><span class="k">소통</span>${esc(c.talk)}</span><span><span class="k">우리 담당</span>${esc(c.ours)}</span></div>
   ${c.ax?`<div class="row" style="align-items:center"><span><span class="k">ax brands</span><span class="st ${c.ax.state==="done"?"s-d":"s-w"}">${c.ax.state==="done"?"등록됨":"등록 대기"}</span> ${(c.ax.rows||[]).map(r=>`${esc(r.kind)} ${esc(r.korean)} <span class="src">${esc(r.id)}</span>`).join(" · ")}</span>${c.ax.state!=="done"?`<button type="button" class="chip" data-axcopy="${esc(id)}">세션에 시킬 말 복사</button>`:""}</div>`:""}
  </div>
@@ -1152,17 +1157,39 @@ function renderCust(id){
  ${Array.isArray(c.links)&&c.links.length?`<p class="src" style="margin-top:12px">${c.links.map(l=>/^https:\/\//.test(l.u||"")?`<a href="${esc(l.u)}">${esc(l.l)}</a>`:esc(l.l)).join(" · ")}</p>`:""}</div>`}`;
 }
 
+/* 비용 탭 — 데이터는 meta/pricing(세션이 board.py 로 넣는다). 화면 코드에는 금액을 두지 않는다 */
+const costOf=id=>(PRICE?.cust||[]).find(x=>x.id&&x.id===id);
+function costLine(id){const x=costOf(id);if(!x)return"";const p=[x.build&&`구축 ${x.build}`,x.month&&`월 ${x.month}`,x.use].filter(Boolean);
+ return `<div class="row"><span><span class="k">비용</span>${esc(p.join(" · ")||"금액 기록 없음")}${x.memo?` <span class="src">— ${esc(x.memo)}</span>`:""}</span><a class="chip" href="#cost">비용 탭</a></div>`}
+function renderCost(){
+ const v=$("#vCost");if(!v)return;
+ if(!PRICE){v.innerHTML=`<p class="empty">불러오는 중입니다.</p>`;return}
+ if(!PRICE.std){v.innerHTML=`<div class="box"><p class="empty">아직 비용 데이터가 없습니다. 세션에 「운영 보드 비용 탭 채워 줘」라고 하면 넣습니다.</p></div>`;return}
+ const lk=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t||"근거")}</a>`:"";
+ const cu=[...(PRICE.cust||[])].sort((a,b)=>{const sa=stageOf(a.id)||9,sb=stageOf(b.id)||9;return sa-sb});
+ const nm=x=>x.id&&custs[x.id]?`<button type="button" class="cchip" data-go="${esc(x.id)}">${esc(cname(x.id))}</button>`:`<b>${esc(x.name)}</b>`;
+ v.innerHTML=`<div class="sech" style="margin-top:6px"><h2>비용</h2><p>${esc(PRICE.note||"")} · 기준 ${esc(PRICE.asOf||"")}</p></div>
+ ${(()=>{const box=g=>`<div class="box"><h3>${esc(g.g)} 표준 단가</h3><table class="stack"><thead><tr><th>항목</th><th>단위</th><th class="n">금액</th><th>메모</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="src">${esc(r[1])}</td><td class="n"><b>${esc(r[2])}</b></td><td class="src">${esc(r[3]||"")}</td></tr>`).join("")}</tbody></table><p class="src" style="margin-top:8px">근거 — ${esc(g.src||"")} ${lk(g.u,"슬랙")}</p></div>`;const sm=(PRICE.std||[]).filter(g=>g.rows.length<=4),bg=(PRICE.std||[]).filter(g=>g.rows.length>4);
+  return `<div class="sec two">${sm.map(box).join("")}</div>${bg.map(g=>`<div class="sec">${box(g)}</div>`).join("")}`})()}
+ <div class="sec"><h2>고객사별 금액</h2><div class="panel" style="padding:4px 16px 10px"><table class="stack"><thead><tr><th>고객사</th><th>단계</th><th>명의</th><th>구축비</th><th>월 요금</th><th>사용량 · 실비</th><th>메모</th></tr></thead><tbody>
+  ${cu.map(x=>{const st=stageOf(x.id);return `<tr><td>${nm(x)}</td><td>${st?`<span class="st s-n">${st}단계</span>`:`<span class="src">담당 아님</span>`}</td><td class="src">${esc(x.ent||"")}</td><td>${esc(x.build||"")}</td><td>${esc(x.month||"")}</td><td>${esc(x.use||"")}</td><td class="src">${esc(x.memo||"")}</td></tr>`}).join("")}
+ </tbody></table><p class="tip" style="margin:6px 0">슬랙 · 판 기록에서 모은 값입니다. 실제 발행 금액은 청구 시트가 정본입니다.</p></div></div>
+ <div class="sec two"><div class="box"><h3>청구 규칙</h3><ul class="nx">${(PRICE.rules||[]).map(r=>`<li>${esc(r.t)} <span class="src">— ${esc(r.src||"")} ${lk(r.u,"보기")}</span></li>`).join("")}</ul></div>
+  <div class="box"><h3>아직 정하지 않은 것 (${(PRICE.open||[]).length})</h3><ul class="nx">${(PRICE.open||[]).map(o=>`<li>${esc(o.t)} <span class="bdg ow">${esc(o.who||"")}</span> ${lk(o.u,"질문 보기")}</li>`).join("")}</ul></div></div>
+ <div class="sec"><div class="box"><h3>정본 · 원본</h3><ul class="nx">${(PRICE.links||[]).map(l=>`<li>${lk(l.u,l.t)}</li>`).join("")}</ul><p class="tip" style="margin-top:6px">값을 고치려면 세션에 「비용 탭 고쳐 줘」라고 하면 됩니다(문서 meta/pricing).</p></div></div>`;
+}
 function route(){
  const h=location.hash.replace("#","");
- const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#vOb").hidden=v!=="ob";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal");$("#tabOb").classList.toggle("on",v==="ob");
+ const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#vOb").hidden=v!=="ob";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal");$("#tabOb").classList.toggle("on",v==="ob");$("#vCost").hidden=v!=="cost";$("#tabCost").classList.toggle("on",v==="cost");
   if(v!=="ob")$("#vOb").innerHTML="";if(v!=="cust")$("#vCust").innerHTML=""};   // 숨은 화면에 같은 id 의 폼이 남지 않게
  if(h.startsWith("c-")){let dec;try{dec=decodeURIComponent(h.slice(2))}catch(err){dec=h.slice(2)}const [nv,tb]=dec.split("/");const nt=["cards","qa","set"].includes(tb)?tb:"main";const moved=nv!==view;if(moved){sel=null;obRedo=null;obQ="";obPw=false}
   view=nv;ctab=nt;show("cust");$("#pick").value=view;if(ready.c)renderCust(view);if(moved)window.scrollTo(0,0)}
  else if(h==="ob"){view="ob";show("ob");$("#pick").value="";renderOb()}
  else if(h==="cal"){view="cal";show("cal");$("#pick").value="";renderCal()}
+ else if(h==="cost"){view="cost";show("cost");$("#pick").value="";renderCost()}
  else{view="board";show("board");$("#pick").value="";renderBoard()}
 }
-function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");obBadge();if(view==="board")renderBoard();else if(view==="cal")renderCal();else{
+function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");obBadge();if(view==="board")renderBoard();else if(view==="cal")renderCal();else if(view==="cost")renderCost();else{
  const a=document.activeElement,fid=a&&a.id&&/^ob[FRSQ]/.test(a.id)?a.id:"",ss=fid?a.selectionStart:null;   // 폼에 적는 중이면 다시 그린 뒤 그 칸으로
  const keep={};for(const n of document.querySelectorAll("#obSmigcut,#obSmigct,#obSslug,#obPick"))if(n.value!==(n.tagName==="SELECT"?"":n.defaultValue))keep[n.id]=n.value;   // 저장 전인 값
  if(view==="ob")renderOb();else{renderCust(view);fillPickers();$("#pick").value=view}
@@ -1289,6 +1316,7 @@ window.addEventListener("hashchange",route);
  db.doc("meta/info").onSnapshot(s=>{if(s.exists){const d=s.data();$("#asof").textContent=`데이터 기준 ${d.asOf||""} · 오늘 ${md(TODAY)}`}else $("#asof").textContent=`오늘 ${md(TODAY)}`},()=>{});
  db.doc("meta/playbook").onSnapshot(s=>{PB=s.exists?s.data():{};ready.p=true;rerender()},()=>{ready.p=true;rerender()});
  /* 연동 준비 질문 이름표 · 카드 단계 · 곳 목록(tools/ob_meta.js 가 연동 준비 화면 파일에서 뽑아 넣는다) */
+ db.doc("meta/pricing").onSnapshot(s=>{PRICE=s.exists?s.data():{};rerender()},()=>{PRICE={};rerender()});
  db.doc("meta/obmeta").onSnapshot(s=>{if(s.exists){OBM=s.data();rerender()}},()=>{});
  db.collection("customers").onSnapshot(s=>{custs={};for(const d of s.docs)custs[d.id]=d.data();if(!s.metadata.fromCache)clearTimeout(timer);ready.c=true;if(s.empty&&!s.metadata.fromCache)status("아직 고객사 데이터가 없습니다.");rerender()},fail);
  db.collection("tasks").onSnapshot(s=>{tasks={};for(const d of s.docs)tasks[d.id]=d.data();ready.t=true;rerender()},fail);
