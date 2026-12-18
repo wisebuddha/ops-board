@@ -23,7 +23,7 @@
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-18.1";
+var VERSION = "2026-12-18.2";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -63,6 +63,7 @@ function doPost(e) {
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, code: "bad-request" }); }
   try {
     if (req.op === "login") return json_(login_(req.idToken));
+    if (req.op === "apply") return json_(apply_(req));
     var who = auth_(req);
     if (!who) return json_({ ok: false, code: "unauthenticated" });
     switch (req.op) {
@@ -595,11 +596,11 @@ function leadEsc_(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</
 
 function leadSlack_(url, d) {
   var q = String(d.q || "").trim();
-  var lines = ["🆕 *홈페이지 도입 문의*" + (d.at ? " · " + leadEsc_(d.at) : ""),
+  var lines = ["🆕 *" + (d.src === "홈페이지 신청" ? "무료 데이터 검토 신청" : "홈페이지 도입 문의") + "*" + (d.at ? " · " + leadEsc_(d.at) : "") + (d.vol ? " · 월 문의량 " + leadEsc_(d.vol) : ""),
     "*" + leadEsc_(d.co || "(회사명 없음)") + "* · " + leadEsc_(d.name || "(성함 없음)"),
-    q ? q.split("\n").map(function (l) { return "> " + leadEsc_(l); }).join("\n") : "> (궁금한 점 없음)",
+    q ? q.split("\n").map(function (l) { return "> " + leadEsc_(l); }).join("\n") : (d.src === "홈페이지 신청" ? "" : "> (궁금한 점 없음)"),
     "📞 " + leadEsc_(d.phone || "-") + " · ✉️ " + leadEsc_(d.email || "-"),
-    "<" + BOARD_URL + "|운영 보드에서 보기>"];
+    "<" + BOARD_URL + "|운영 보드에서 보기>"].filter(String);
   try {
     var r = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify({ text: lines.join("\n") }), muteHttpExceptions: true });
     return r.getResponseCode() === 200;
@@ -622,4 +623,24 @@ function installLeadTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "pullLeads") ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger("pullLeads").timeBased().everyMinutes(1).create();
   return "1분마다 pullLeads — " + pullLeads();
+}
+
+/* 새 홈페이지(시안 v7) 「무료 데이터 검토 신청」 폼 — 로그인 없이 받는 유일한 op.
+ * 숨은 칸(hp)이 차 있으면 spam 으로만 넣고 슬랙엔 안 보낸다. 10분에 30건을 넘으면 받지 않는다. */
+function apply_(req) {
+  var cache = CacheService.getScriptCache(), n = Number(cache.get("applyN") || 0);
+  if (n >= 30) return { ok: false, code: "busy" };
+  cache.put("applyN", String(n + 1), 600);
+  var t = function (v, m) { return String(v === undefined || v === null ? "" : v).replace(/\s+/g, " ").trim().slice(0, m || 120); };
+  var d = { at: Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm"), src: "홈페이지 신청", co: t(req.co), name: t(req.name, 60), email: t(req.email), phone: t(req.phone, 40), vol: t(req.vol, 40), q: t(req.q, 2000), agree: req.agree === true, page: t(req.page, 200), status: "new", memo: "", slack: "", tries: 0 };
+  if (!d.co || !d.name || !d.phone || !d.agree) return { ok: false, code: "bad-request" };
+  if (t(req.hp)) { d.status = "spam"; d.slack = "skip"; }
+  var id = "w" + Utilities.getUuid().replace(/-/g, "").slice(0, 15);
+  write_([{ op: "add", coll: "leads", id: id, data: d }], "홈페이지");
+  if (d.slack === "") {
+    var url = PropertiesService.getScriptProperties().getProperty("SLACK_WEBHOOK_URL");
+    if (url && leadSlack_(url, d)) write_([{ op: "update", path: "leads/" + id, data: { slack: "sent" } }], "홈페이지");
+    else PropertiesService.getScriptProperties().setProperty("LEAD_RETRY", "1");
+  }
+  return { ok: true };
 }

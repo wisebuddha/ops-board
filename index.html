@@ -1191,9 +1191,9 @@ function renderLead(){
  const cnt=k=>all.filter(([,d])=>d.status===k).length;
  const tel=x=>x?`<a href="tel:${esc(String(x).replace(/[^0-9+]/g,""))}">${esc(x)}</a>`:"";
  const sl=d=>d.slack==="sent"?"":d.slack==="fail"?` <span class="st s-b">슬랙 실패</span>`:d.slack===""?` <span class="st s-t">슬랙 대기</span>`:"";
- v.innerHTML=`<div class="sech" style="margin-top:6px"><h2>홈페이지 문의</h2><p>generativelab.co.kr 「도입 문의하기」 폼으로 들어온 것 · 1분마다 받아 오고 #홈페이지-도입문의 슬랙에도 올라갑니다 · 새 문의 ${cnt("new")} · 연락함 ${cnt("contacted")} · 미팅 ${cnt("meeting")}</p></div>
+ v.innerHTML=`<div class="sech" style="margin-top:6px"><h2>홈페이지 문의</h2><p>홈페이지 「도입 문의하기」 · 「무료 데이터 검토 신청」 폼으로 들어온 것 · 1분마다 받아 오고 #홈페이지-도입문의 슬랙에도 올라갑니다 · 새 문의 ${cnt("new")} · 연락함 ${cnt("contacted")} · 미팅 ${cnt("meeting")}</p></div>
  <div class="sec"><div class="panel" style="padding:4px 16px 10px">${l.length?`<table class="stack"><thead><tr><th>받은 때</th><th>회사 · 성함</th><th>연락처 · 이메일</th><th>궁금한 점</th><th>상태</th><th>메모</th></tr></thead><tbody>
-  ${l.map(([id,d])=>`<tr><td class="src">${esc(d.at||"")}</td><td><b>${esc(d.co||"(회사명 없음)")}</b><br>${esc(d.name||"")}${sl(d)}</td><td>${tel(d.phone)}<br>${d.email?`<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`:""}</td><td style="white-space:pre-wrap;max-width:360px">${esc(d.q||"")}</td>
+  ${l.map(([id,d])=>`<tr><td class="src">${esc(d.at||"")}</td><td><b>${esc(d.co||"(회사명 없음)")}</b><br>${esc(d.name||"")}${sl(d)}</td><td>${tel(d.phone)}<br>${d.email?`<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`:""}</td><td style="white-space:pre-wrap;max-width:360px">${d.vol?`<span class="st s-t">월 ${esc(d.vol)}</span> `:""}${d.src&&d.src!=="홈페이지"?`<span class="src">${esc(d.src)}</span><br>`:""}${esc(d.q||"")}</td>
   <td><select data-lead="${esc(id)}" aria-label="상태">${LEADST.map(([k,t])=>`<option value="${k}"${d.status===k?" selected":""}>${t}</option>`).join("")}</select></td>
   <td><input data-leadmemo="${esc(id)}" value="${esc(d.memo||"")}" placeholder="누가 · 언제 연락했나" aria-label="메모" style="min-width:160px"></td></tr>`).join("")}
  </tbody></table>`:`<p class="empty">아직 들어온 문의가 없습니다.</p>`}
