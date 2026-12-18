@@ -15,13 +15,15 @@
  * 고객사 문서 ob.id 로 잇는다. 같은 이름이 연동 준비에 이미 있거나 이미 이어진 고객사면 만들지 않는다.
  * op:"obdocs" · "obput" · "obreview" (12/15) — 운영 보드 안에서 계정 카드 · 질문 답을 보고, 확인됨 · 다시 요청 ·
  * 계약 후 계정 열기 · 서비스 · 이관 값을 고친다. 연동 준비 get · put · review 를 대신 부른다. 설명은 obDocs_ 위.
+ * 홈페이지 문의 (12/18) — Framer 폼이 쌓는 시트를 1분마다 읽어 leads/<id> 문서를 만들고 슬랙 채널에 한 줄 올린다.
+ * 시트 id · 슬랙 투입구 주소는 스크립트 속성(LEAD_SHEET_ID · SLACK_WEBHOOK_URL)에만 둔다. 설명은 pullLeads 위.
  */
 
 // 화면 쪽 구글 로그인용 클라이언트 ID (구글 클라우드 콘솔에서 만든 것). 비밀 아님
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-16.1";
+var VERSION = "2026-12-18.1";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -72,6 +74,8 @@ function doPost(e) {
       case "obput": return json_(obPut_(req, who));
       case "obdoc": return json_(obDoc_(req));
       case "obreview": return json_(obReview_(req, who));
+      case "leadcfg": return json_(leadCfg_(req, who));
+      case "leadpull": return json_({ ok: true, msg: pullLeads() });
       default: return json_({ ok: false, code: "bad-op" });
     }
   } catch (err) {
@@ -528,4 +532,94 @@ function obReview_(req, who) {
 
 function log_(who, what, path) {
   try { sheet_(LOG).appendRow([new Date(), who, what, String(path).slice(0, 500)]); } catch (e) { }
+}
+
+/* ---------- 홈페이지 문의 (12/18) ----------
+ * Framer 폼 → 시트(속성 LEAD_SHEET_ID, 탭은 LEAD_TAB 또는 첫 탭) → pullLeads(1분 트리거) → leads/<id> + 슬랙(SLACK_WEBHOOK_URL)
+ * Framer 를 웹앱에 바로 잇지 않는 이유: 웹앱은 늘 302 로 답해 Framer 가 실패로 보고 최대 5번 다시 보내고, 서명 헤더도 못 읽는다.
+ * id 는 줄 내용의 해시라 같은 줄을 두 번 넣지 않는다. 숨은 함정 칸(website 등)이 차 있으면 spam 으로 넣고 슬랙엔 안 보낸다.
+ * 슬랙이 실패하면 slack:"" 로 남아 다음 번에 다시 보낸다(5번 넘게 실패하면 "fail").
+ * 처음 한 번: 편집기에서 installLeadTrigger 실행(트리거 권한 허용). 시트 id · 투입구는 세션이 op "leadcfg" 로 넣는다.
+ */
+var LEAD_COLS = { name: /^(name|성함|이름)$/i, email: /^(e-?mail|이메일)$/i, phone: /^(phone|연락처|전화번호?)$/i, co: /^(company ?name|회사명)$/i, q: /^(question|궁금한 ?점|문의 ?내용)/i, at: /(date|time|submitted|제출|타임스탬프)/i };
+var LEAD_TRAPS = ["website", "company", "message", "subject", "title", "description", "feedback", "notes", "details", "remarks", "comments"];
+var BOARD_URL = "https://wisebuddha.github.io/ops-board/#lead";
+
+function pullLeads() {
+  var props = PropertiesService.getScriptProperties();
+  var sid = props.getProperty("LEAD_SHEET_ID");
+  if (!sid) return "LEAD_SHEET_ID 없음";
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return "다른 실행 중";
+  try {
+    var ss = SpreadsheetApp.openById(sid), tab = props.getProperty("LEAD_TAB");
+    var sh = tab ? ss.getSheetByName(tab) : ss.getSheets()[0];
+    var last = sh.getLastRow(), retry = props.getProperty("LEAD_RETRY") === "1";
+    if (String(last) === props.getProperty("LEAD_LAST") && !retry) return "새 문의 없음";
+    var made = 0, sent = 0, left = 0;
+    if (last >= 2) {
+      var vals = sh.getRange(1, 1, last, sh.getLastColumn()).getDisplayValues();
+      var head = vals[0].map(function (h) { return String(h).trim(); }), col = {}, traps = [];
+      for (var k in LEAD_COLS) for (var j = 0; j < head.length; j++) if (col[k] === undefined && LEAD_COLS[k].test(head[j])) col[k] = j;
+      head.forEach(function (h, j) { if (LEAD_TRAPS.indexOf(h.toLowerCase()) >= 0 && h === h.toLowerCase()) traps.push(j); });
+      var all = readAll_(), adds = [];
+      for (var i = 1; i < vals.length; i++) {
+        var r = vals[i];
+        if (!r.join("").trim()) continue;
+        var id = "h" + sha256_(r.join("\u0001")).slice(0, 15);
+        if (all["leads/" + id]) continue;
+        var g = function (key) { return col[key] === undefined ? "" : String(r[col[key]]).trim(); };
+        var spam = traps.some(function (j) { return String(r[j]).trim(); }) || (!g("name") && !g("email"));
+        adds.push({ op: "add", coll: "leads", id: id, data: { at: g("at") || new Date().toISOString(), src: "홈페이지", co: g("co"), name: g("name"), email: g("email"), phone: g("phone"), q: g("q"), status: spam ? "spam" : "new", memo: "", row: i + 1, slack: spam ? "skip" : "", tries: 0 } });
+      }
+      if (adds.length) { write_(adds, "홈페이지"); made = adds.length; all = readAll_(); }
+      var url = props.getProperty("SLACK_WEBHOOK_URL"), ups = [];
+      for (var p in all) {
+        if (p.indexOf("leads/") !== 0 || all[p].data.slack !== "") continue;
+        if (!url) { left++; continue; }
+        var d = all[p].data, ok = leadSlack_(url, d);
+        if (ok) { ups.push({ op: "update", path: p, data: { slack: "sent" } }); sent++; }
+        else { var t = Number(d.tries || 0) + 1; ups.push({ op: "update", path: p, data: { tries: t, slack: t >= 5 ? "fail" : "" } }); if (t < 5) left++; }
+      }
+      if (ups.length) write_(ups, "홈페이지");
+    }
+    props.setProperty("LEAD_LAST", String(last));
+    props.setProperty("LEAD_RETRY", left ? "1" : "0");
+    return "새 문의 " + made + " · 슬랙 " + sent + (left ? " · 다시 보낼 것 " + left : "");
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function leadEsc_(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+function leadSlack_(url, d) {
+  var q = String(d.q || "").trim();
+  var lines = ["🆕 *홈페이지 도입 문의*" + (d.at ? " · " + leadEsc_(d.at) : ""),
+    "*" + leadEsc_(d.co || "(회사명 없음)") + "* · " + leadEsc_(d.name || "(성함 없음)"),
+    q ? q.split("\n").map(function (l) { return "> " + leadEsc_(l); }).join("\n") : "> (궁금한 점 없음)",
+    "📞 " + leadEsc_(d.phone || "-") + " · ✉️ " + leadEsc_(d.email || "-"),
+    "<" + BOARD_URL + "|운영 보드에서 보기>"];
+  try {
+    var r = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify({ text: lines.join("\n") }), muteHttpExceptions: true });
+    return r.getResponseCode() === 200;
+  } catch (e) { return false; }
+}
+
+/* 세션만: 시트 id · 투입구 주소를 스크립트 속성에 넣는다(값은 돌려주지 않는다) */
+function leadCfg_(req, who) {
+  if (who !== "세션") fail_("forbidden");
+  var props = PropertiesService.getScriptProperties(), set = [];
+  if (req.sheet) { if (!/^[A-Za-z0-9_-]{30,60}$/.test(req.sheet)) fail_("bad-request", "sheet"); props.setProperty("LEAD_SHEET_ID", req.sheet); props.deleteProperty("LEAD_LAST"); set.push("LEAD_SHEET_ID"); }
+  if (req.tab !== undefined) { if (req.tab) props.setProperty("LEAD_TAB", String(req.tab)); else props.deleteProperty("LEAD_TAB"); set.push("LEAD_TAB"); }
+  if (req.hook) { if (!/^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9\/]+$/.test(req.hook)) fail_("bad-request", "hook"); props.setProperty("SLACK_WEBHOOK_URL", req.hook); set.push("SLACK_WEBHOOK_URL"); }
+  log_(who, "leadcfg", set.join(" "));
+  return { ok: true, set: set, trigger: ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "pullLeads"; }) };
+}
+
+/* 처음 한 번 편집기에서 실행 — 1분마다 pullLeads */
+function installLeadTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "pullLeads") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("pullLeads").timeBased().everyMinutes(1).create();
+  return "1분마다 pullLeads — " + pullLeads();
 }

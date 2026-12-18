@@ -319,6 +319,7 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
  <div class="brand"><span class="logo" aria-hidden="true">운</span><div><h1>운영 보드</h1><div class="asof" id="asof">불러오는 중…</div></div></div>
  <nav class="tabs" aria-label="화면">
   <a class="tab on" id="tabBoard" href="#board">보드</a>
+  <a class="tab" id="tabLead" href="#lead">문의<span class="tcnt warn" id="tabLeadN" hidden></span></a>
   <a class="tab" id="tabOb" href="#ob">연동 준비<span class="tcnt warn" id="tabObN" hidden></span></a>
   <a class="tab" id="tabCal" href="#cal">일정</a>
   <a class="tab" id="tabCost" href="#cost">비용</a>
@@ -375,6 +376,7 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
 
 <section id="vOb" hidden></section>
 <section id="vCost" hidden></section>
+<section id="vLead" hidden></section>
 
 <section id="vCust" hidden></section>
 </main>
@@ -1178,18 +1180,43 @@ function renderCost(){
   <div class="box"><h3>아직 정하지 않은 것 (${(PRICE.open||[]).length})</h3><ul class="nx">${(PRICE.open||[]).map(o=>`<li>${esc(o.t)} <span class="bdg ow">${esc(o.who||"")}</span> ${lk(o.u,"질문 보기")}</li>`).join("")}</ul></div></div>
  <div class="sec"><div class="box"><h3>정본 · 원본</h3><ul class="nx">${(PRICE.links||[]).map(l=>`<li>${lk(l.u,l.t)}</li>`).join("")}</ul><p class="tip" style="margin-top:6px">값을 고치려면 세션에 「비용 탭 고쳐 줘」라고 하면 됩니다(문서 meta/pricing).</p></div></div>`;
 }
+/* 홈페이지 문의 (12/18) — 뒷단 pullLeads 가 Framer 폼 시트에서 leads/<id> 를 만든다. 화면은 상태 · 메모만 고친다 */
+let leads={},leadSpam=false;
+const LEADST=[["new","새 문의","s-n"],["contacted","연락함","s-w"],["meeting","미팅","s-d"],["drop","안 맞음","s-x"],["spam","스팸","s-t"]];
+function leadBadge(){const n=Object.values(leads).filter(d=>d.status==="new").length,e=$("#tabLeadN");if(e){e.textContent=n;e.hidden=!n}}
+function renderLead(){
+ const v=$("#vLead");if(!v)return;
+ const all=Object.entries(leads).sort((a,b)=>String(b[1].at||"").localeCompare(String(a[1].at||"")));
+ const sp=all.filter(([,d])=>d.status==="spam").length,l=all.filter(([,d])=>leadSpam||d.status!=="spam");
+ const cnt=k=>all.filter(([,d])=>d.status===k).length;
+ const tel=x=>x?`<a href="tel:${esc(String(x).replace(/[^0-9+]/g,""))}">${esc(x)}</a>`:"";
+ const sl=d=>d.slack==="sent"?"":d.slack==="fail"?` <span class="st s-b">슬랙 실패</span>`:d.slack===""?` <span class="st s-t">슬랙 대기</span>`:"";
+ v.innerHTML=`<div class="sech" style="margin-top:6px"><h2>홈페이지 문의</h2><p>generativelab.co.kr 「도입 문의하기」 폼으로 들어온 것 · 1분마다 받아 오고 #홈페이지-도입문의 슬랙에도 올라갑니다 · 새 문의 ${cnt("new")} · 연락함 ${cnt("contacted")} · 미팅 ${cnt("meeting")}</p></div>
+ <div class="sec"><div class="panel" style="padding:4px 16px 10px">${l.length?`<table class="stack"><thead><tr><th>받은 때</th><th>회사 · 성함</th><th>연락처 · 이메일</th><th>궁금한 점</th><th>상태</th><th>메모</th></tr></thead><tbody>
+  ${l.map(([id,d])=>`<tr><td class="src">${esc(d.at||"")}</td><td><b>${esc(d.co||"(회사명 없음)")}</b><br>${esc(d.name||"")}${sl(d)}</td><td>${tel(d.phone)}<br>${d.email?`<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`:""}</td><td style="white-space:pre-wrap;max-width:360px">${esc(d.q||"")}</td>
+  <td><select data-lead="${esc(id)}" aria-label="상태">${LEADST.map(([k,t])=>`<option value="${k}"${d.status===k?" selected":""}>${t}</option>`).join("")}</select></td>
+  <td><input data-leadmemo="${esc(id)}" value="${esc(d.memo||"")}" placeholder="누가 · 언제 연락했나" aria-label="메모" style="min-width:160px"></td></tr>`).join("")}
+ </tbody></table>`:`<p class="empty">아직 들어온 문의가 없습니다.</p>`}
+ ${sp?`<p class="tip" style="margin:6px 0"><label><input type="checkbox" id="leadSpam"${leadSpam?" checked":""}> 스팸으로 걸러진 ${sp}건도 보기</label></p>`:""}</div></div>`;
+}
+document.addEventListener("change",async e=>{const t=e.target;
+ if(t.id==="leadSpam"){leadSpam=t.checked;renderLead();return}
+ const id=t.dataset?.lead||t.dataset?.leadmemo;if(!id||!db)return;
+ const patch=t.dataset.lead?{status:t.value}:{memo:t.value};t.disabled=true;
+ try{await db.doc("leads/"+id).update(patch);status(t.dataset.lead?"상태를 바꿨습니다.":"메모를 저장했습니다.")}catch(err){status("저장하지 못했습니다: "+(err?.code||"오류"),true)}finally{t.disabled=false}});
 function route(){
  const h=location.hash.replace("#","");
- const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#vOb").hidden=v!=="ob";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal");$("#tabOb").classList.toggle("on",v==="ob");$("#vCost").hidden=v!=="cost";$("#tabCost").classList.toggle("on",v==="cost");
+ const show=v=>{$("#vBoard").hidden=v!=="board";$("#vCal").hidden=v!=="cal";$("#vCust").hidden=v!=="cust";$("#vOb").hidden=v!=="ob";$("#tabBoard").classList.toggle("on",v==="board");$("#tabCal").classList.toggle("on",v==="cal");$("#tabOb").classList.toggle("on",v==="ob");$("#vCost").hidden=v!=="cost";$("#tabCost").classList.toggle("on",v==="cost");$("#vLead").hidden=v!=="lead";$("#tabLead").classList.toggle("on",v==="lead");
   if(v!=="ob")$("#vOb").innerHTML="";if(v!=="cust")$("#vCust").innerHTML=""};   // 숨은 화면에 같은 id 의 폼이 남지 않게
  if(h.startsWith("c-")){let dec;try{dec=decodeURIComponent(h.slice(2))}catch(err){dec=h.slice(2)}const [nv,tb]=dec.split("/");const nt=["cards","qa","set"].includes(tb)?tb:"main";const moved=nv!==view;if(moved){sel=null;obRedo=null;obQ="";obPw=false}
   view=nv;ctab=nt;show("cust");$("#pick").value=view;if(ready.c)renderCust(view);if(moved)window.scrollTo(0,0)}
  else if(h==="ob"){view="ob";show("ob");$("#pick").value="";renderOb()}
  else if(h==="cal"){view="cal";show("cal");$("#pick").value="";renderCal()}
  else if(h==="cost"){view="cost";show("cost");$("#pick").value="";renderCost()}
+ else if(h==="lead"){view="lead";show("lead");$("#pick").value="";renderLead()}
  else{view="board";show("board");$("#pick").value="";renderBoard()}
 }
-function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");obBadge();if(view==="board")renderBoard();else if(view==="cal")renderCal();else if(view==="cost")renderCost();else{
+function rerender(){if(!(ready.c&&ready.t&&ready.p))return;status("");obBadge();if(view==="board")renderBoard();else if(view==="cal")renderCal();else if(view==="cost")renderCost();else if(view==="lead")renderLead();else{
  const a=document.activeElement,fid=a&&a.id&&/^ob[FRSQ]/.test(a.id)?a.id:"",ss=fid?a.selectionStart:null;   // 폼에 적는 중이면 다시 그린 뒤 그 칸으로
  const keep={};for(const n of document.querySelectorAll("#obSmigcut,#obSmigct,#obSslug,#obPick"))if(n.value!==(n.tagName==="SELECT"?"":n.defaultValue))keep[n.id]=n.value;   // 저장 전인 값
  if(view==="ob")renderOb();else{renderCust(view);fillPickers();$("#pick").value=view}
@@ -1319,6 +1346,7 @@ window.addEventListener("hashchange",route);
  db.doc("meta/pricing").onSnapshot(s=>{PRICE=s.exists?s.data():{};rerender()},()=>{PRICE={};rerender()});
  db.doc("meta/obmeta").onSnapshot(s=>{if(s.exists){OBM=s.data();rerender()}},()=>{});
  db.collection("customers").onSnapshot(s=>{custs={};for(const d of s.docs)custs[d.id]=d.data();if(!s.metadata.fromCache)clearTimeout(timer);ready.c=true;if(s.empty&&!s.metadata.fromCache)status("아직 고객사 데이터가 없습니다.");rerender()},fail);
+ db.collection("leads").onSnapshot(s=>{leads={};for(const d of s.docs)leads[d.id]=d.data();leadBadge();if(view==="lead")renderLead()},()=>{});
  db.collection("tasks").onSnapshot(s=>{tasks={};for(const d of s.docs)tasks[d.id]=d.data();ready.t=true;rerender()},fail);
  loadOb();loadObDocs();setInterval(()=>{if(!document.hidden){loadOb();loadObDocs()}},60000);
 })();
