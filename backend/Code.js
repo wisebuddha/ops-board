@@ -17,13 +17,15 @@
  * 계약 후 계정 열기 · 서비스 · 이관 값을 고친다. 연동 준비 get · put · review 를 대신 부른다. 설명은 obDocs_ 위.
  * 홈페이지 문의 (12/18) — Framer 폼이 쌓는 시트를 1분마다 읽어 leads/<id> 문서를 만들고 슬랙 채널에 한 줄 올린다.
  * 시트 id · 슬랙 투입구 주소는 스크립트 속성(LEAD_SHEET_ID · SLACK_WEBHOOK_URL)에만 둔다. 설명은 pullLeads 위.
+ * 보기 전용(12/20) — 「허용 명단」 C열 「권한」에 글자가 있으면(예: 보기) 그 계정은 viewer_ 만 탄다. 브랜드 · 계정 · 범위현황판
+ * 현황만 추려서 나가고, 나머지 op 와 나머지 데이터는 뒷단에서 막는다(화면에서 가리는 것이 아님). 설명은 viewer_ 위.
  */
 
 // 화면 쪽 구글 로그인용 클라이언트 ID (구글 클라우드 콘솔에서 만든 것). 비밀 아님
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-18.2";
+var VERSION = "2026-12-20.1";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -40,7 +42,7 @@ function setup() {
   d.setFrozenRows(1);
   var a = ss.getSheetByName(ALLOW) || ss.insertSheet(ALLOW);
   if (a.getLastRow() === 0) {
-    a.appendRow(["이메일", "메모"]);
+    a.appendRow(["이메일", "메모", "권한 (비우면 전체 · 보기 = 현황만 봄)"]);
     a.appendRow(["yongseok.lee@generativelab.co.kr", "처음 넣은 사람"]);
   }
   a.setFrozenRows(1);
@@ -66,8 +68,10 @@ function doPost(e) {
     if (req.op === "apply") return json_(apply_(req));
     var who = auth_(req);
     if (!who) return json_({ ok: false, code: "unauthenticated" });
+    if (who !== "세션" && role_(who, false) !== "edit") return json_(viewer_(req)); // 보기 전용은 여기서 갈라져 아래 op 에 닿지 않는다
     switch (req.op) {
       case "list": return json_(list_(req.rev));
+      case "allowview": return json_(allowView_(req, who));
       case "write": return json_(write_(req.ops || [], who));
       case "ob": return json_(ob_(req.fresh === true));
       case "obnew": return json_(obNew_(req, who));
@@ -104,7 +108,7 @@ function login_(idToken) {
   if (!allowed_(email, true)) { log_(email, "로그인 거절", ""); return { ok: false, code: "not-allowed", email: email }; }
   var exp = Date.now() + TOKEN_DAYS * 864e5;
   log_(email, "로그인", "");
-  return { ok: true, token: sign_({ e: email, x: exp }), email: email, exp: exp };
+  return { ok: true, token: sign_({ e: email, x: exp }), email: email, exp: exp, role: role_(email, false) };
 }
 
 function auth_(req) {
@@ -118,16 +122,43 @@ function auth_(req) {
   return p.e;
 }
 
-function allowed_(email, fresh) {
+function allowed_(email, fresh) { return role_(email, fresh) !== ""; }
+
+/* 명단에 없으면 "" · C열이 비었으면 "edit"(전체) · C열에 뭐라도 있으면 "view"(오타가 나도 좁은 쪽으로) */
+function role_(email, fresh) {
   var cache = CacheService.getScriptCache();
-  var list = fresh ? null : cache.get("allow");
+  var list = fresh ? null : cache.get("allow2");
   if (list === null) {
     var sh = sheet_(ALLOW);
-    var v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues() : [];
-    list = v.map(function (r) { return String(r[0]).trim().toLowerCase(); }).filter(String).join("\n");
-    cache.put("allow", list, 300);
+    var v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues() : [], m = {};
+    v.forEach(function (r) {
+      var e = String(r[0]).trim().toLowerCase(), ro = String(r[2] === undefined || r[2] === null ? "" : r[2]).trim() ? "view" : "edit";
+      if (e) m[e] = m[e] === "view" ? "view" : ro; // 같은 계정이 두 줄이면 좁은 쪽
+    });
+    list = JSON.stringify(m);
+    cache.put("allow2", list, 300);
   }
-  return list.split("\n").indexOf(String(email).toLowerCase()) >= 0;
+  var all = JSON.parse(list), key = String(email).toLowerCase();
+  return Object.prototype.hasOwnProperty.call(all, key) ? all[key] : "";
+}
+
+/* 세션만: 회사 계정을 「보기」로 명단에 넣는다. 전체 권한은 이 길로 줄 수 없다(시트에서 사람이 직접) */
+function allowView_(req, who) {
+  if (who !== "세션") fail_("forbidden");
+  var email = String(req.email || "").trim().toLowerCase();
+  if (!/^[a-z0-9._-]+@generativelab\.co\.kr$/.test(email)) fail_("bad-request", "회사 계정만 넣을 수 있습니다");
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var had = role_(email, true);
+    if (had) return { ok: true, email: email, role: had, added: false };
+    var sh = sheet_(ALLOW);
+    if (!String(sh.getRange(1, 3).getValue())) sh.getRange(1, 3).setValue("권한 (비우면 전체 · 보기 = 현황만 봄)");
+    sh.appendRow([email, String(req.memo || "").slice(0, 80), "보기"]);
+    SpreadsheetApp.flush();
+    log_(who, "보기 권한 넣음", email);
+    return { ok: true, email: email, role: role_(email, true), added: true };
+  } finally { lock.releaseLock(); }
 }
 
 function sign_(payload) {
@@ -177,10 +208,72 @@ function readAll_() {
 
 function list_(clientRev) {
   var rev = rev_();
-  if (clientRev !== undefined && Number(clientRev) === rev) return { ok: true, rev: rev, same: true };
+  if (clientRev !== undefined && Number(clientRev) === rev) return { ok: true, rev: rev, same: true, role: "edit" };
   var all = readAll_(), docs = {};
   for (var p in all) docs[p] = { data: all[p].data, version: all[p].version, updatedAt: all[p].updatedAt };
-  return { ok: true, rev: rev, docs: docs };
+  return { ok: true, rev: rev, docs: docs, role: "edit" };
+}
+
+/* ---------- 보기 전용 계정 ----------
+ * 받을 수 있는 것은 셋뿐: 브랜드 현황 · 계정 카드 상태 · 범위현황판 링크. 새 칸이 생겨도 여기 적지 않으면 나가지 않는다(적은 것만 보냄).
+ * 나가지 않는 것: 할 일 · 메모 · 결정 이력 · 비용 · 문의 · 질문 답 · 고객사 로그인 아이디/비밀번호 · 고객사 링크 토큰 · 고객이 보낸 계정 값 · 단계 메모
+ */
+function viewer_(req) {
+  if (req.op === "list") {
+    var rev = rev_();
+    if (req.rev !== undefined && Number(req.rev) === rev) return { ok: true, rev: rev, same: true, role: "view" };
+    var all = readAll_(), docs = {};
+    for (var p in all) {
+      var d = p.indexOf("customers/") === 0 ? viewCust_(all[p].data) : p === "meta/info" ? { asOf: String(all[p].data.asOf || "").split("(")[0].trim() } : null;
+      if (d) docs[p] = { data: d, version: all[p].version, updatedAt: all[p].updatedAt };
+    }
+    return { ok: true, rev: rev, docs: docs, role: "view" };
+  }
+  if (req.op === "viewacc") return viewAcc_();
+  fail_("forbidden", "보기 전용 계정입니다");
+}
+
+function pick_(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined && o[k] !== null) r[k] = o[k]; }); return r; }
+
+/* 담당 고객사는 현황까지, 담당 아님 고객사는 범위현황판이 있을 때만 이름과 그 링크 */
+function viewCust_(c) {
+  var st = Number(c.stage) || 0, sc = (Array.isArray(c.scopes) ? c.scopes : []).map(function (s) {
+    var o = pick_(s, ["l", "at", "s", "note", "open"]);
+    if (s.open) o.u = s.u; // 공유 전인 판은 링크를 보내지 않는다(눌러도 안 열린다)
+    return o;
+  });
+  if (!st) return sc.length ? Object.assign(pick_(c, ["name", "ord", "brands"]), { scopes: sc }) : null;
+  var o = pick_(c, ["name", "ord", "stage", "flag", "co", "brands", "noname"]);
+  o.scopes = sc;
+  o.lines = {};
+  ["ai", "phone", "zt"].forEach(function (k) {
+    if (c.lines && Array.isArray(c.lines[k]) && c.lines[k].length) o.lines[k] = c.lines[k].map(function (x) { return pick_(x, ["n", "s"]); });
+  });
+  o.sched = (Array.isArray(c.sched) ? c.sched : []).filter(function (x) { return x.toldDate; }).map(function (x) { return pick_(x, ["w", "told", "toldDate"]); });
+  return o;
+}
+
+/* 고객사별 계정 카드 상태 {고객사 id: {upd, cards:[{p 곳, t 제목, s 상태, at 보낸 때}]}} — 값 · 로그인 · 토큰은 담지 않는다. 60초 캐시 */
+function viewAcc_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get("viewacc");
+  if (hit) return JSON.parse(hit);
+  var r = obDocs_(), all = readAll_(), acc = {};
+  for (var p in all) {
+    var c = all[p].data, d = p.indexOf("customers/") === 0 && Number(c.stage) && isObj_(c.ob) ? r.docs[c.ob.id] : null;
+    if (!d) continue;
+    var st = isObj_(d.status) ? d.status : {}, cards = isObj_(d.cards) ? d.cards : {};
+    acc[p.split("/")[1]] = {
+      upd: String(d.updated || "").slice(0, 16),
+      cards: Object.keys(cards).map(function (id) {
+        var s = isObj_(st[id]) ? st[id] : {}, o = { p: String(cards[id].p || ""), t: String(cards[id].t || ""), s: ["sent", "ok", "redo"].indexOf(s.s) >= 0 ? s.s : "todo" };
+        if (typeof s.at === "number") o.at = s.at;
+        return o;
+      })
+    };
+  }
+  var out = { ok: true, on: r.on, at: new Date().toISOString(), acc: acc }, txt = JSON.stringify(out);
+  if (txt.length < 95000) cache.put("viewacc", txt, 60);
+  return out;
 }
 
 /* ops: [{op:"set"|"update"|"add"|"delete", path, coll, data, ifVersion}] — 전부 되거나 하나도 안 된다 */

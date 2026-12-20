@@ -39,8 +39,17 @@
   }
   function emit() { subs.forEach(function (s) { try { s.fire(); } catch (e) { console.error(e); } }); }
 
+  // 권한은 뒷단이 정한다("edit" 전체 · "view" 현황만). 화면은 그에 맞는 모양만 그린다. 열어 둔 동안 바뀌면 새로 연다
+  function setRole(r) {
+    var was = window.opsRole, t = saved();
+    window.opsRole = r;
+    if (t && t.role !== r) { t.role = r; localStorage.setItem(TK, JSON.stringify(t)); }
+    if (was && was !== r) location.reload();
+  }
+
   function refresh() {
     return call({ op: "list", rev: rev === null ? undefined : rev }).then(function (j) {
+      setRole(j.role || "edit");
       if (!j.same) { docs = j.docs || {}; rev = j.rev; emit(); }
       return true;
     });
@@ -104,7 +113,12 @@
   // 데이터 검토 시트를 지금 만든다
   window.opsObReview = function (id) { return call({ op: "obreview", id: id }); };
 
+  // 보기 전용 계정: 고객사별 계정 카드 상태만(값 · 로그인은 없음)
+  window.opsViewAcc = function () { return call({ op: "viewacc" }); };
+
   function start() {
+    window.opsRole = (saved() || {}).role;   // 지난번 권한으로 먼저 그린다(첫 목록을 받으면 다시 맞춘다)
+    document.body.classList.toggle("ro", window.opsRole === "view");
     hideGate();
     whoami();
     refresh().then(function () {
@@ -155,7 +169,7 @@
     fetch(CFG.api, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ op: "login", idToken: resp.credential }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (j.ok) { localStorage.setItem(TK, JSON.stringify({ token: j.token, email: j.email, exp: j.exp })); start(); return; }
+        if (j.ok) { localStorage.setItem(TK, JSON.stringify({ token: j.token, email: j.email, exp: j.exp, role: j.role })); start(); return; }
         var m = j.code === "not-allowed" ? (j.email + " 계정은 허용 명단에 없습니다. 회사 계정으로 다시 로그인해 주세요.") : "로그인하지 못했습니다(" + (j.code || "오류") + ").";
         document.getElementById("gmsg").textContent = m;
         try { google.accounts.id.disableAutoSelect(); } catch (e) { }
@@ -175,6 +189,6 @@
   }
 
   // 이 PC 시험용(tools/dev.py 가 config 를 바꿔 낼 때만): 구글 로그인 없이 시험 토큰으로 연다
-  if (CFG.devToken) localStorage.setItem(TK, JSON.stringify({ token: CFG.devToken, email: "dev@localhost", exp: Date.now() + 864e5 }));
+  if (CFG.devToken) localStorage.setItem(TK, JSON.stringify({ token: CFG.devToken, email: "dev@localhost", exp: Date.now() + 864e5, role: CFG.devRole }));
   document.addEventListener("DOMContentLoaded", function () { if (saved()) start(); else gate(); });
 })();

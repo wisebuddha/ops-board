@@ -8,6 +8,7 @@
   python tools/board.py write ops.json         # [{"op":"update","path":"tasks/x","ifVersion":2,"data":{...}}, ...] 전부 되거나 하나도 안 됨
   python tools/board.py import <폴더>          # dump 형식 폴더를 통째로 set (처음 옮길 때만)
   python tools/board.py ob                     # 연동 준비 페이지 고객사 목록(id · 이름 · 숫자). 토큰은 찍지 않는다
+  python tools/board.py allowview <회사 메일> [메모]   # 허용 명단에 「보기」 권한으로 넣기(전체 권한은 시트에서 사람이 직접)
 """
 import json
 import pathlib
@@ -114,5 +115,8 @@ if __name__ == "__main__":
         import_(a[1])
     elif cmd == "ob":
         ob()
+    elif cmd == "allowview":
+        j = call({"op": "allowview", "email": a[1], "memo": " ".join(a[2:])})
+        print(j["email"], "권한:", {"view": "보기", "edit": "전체(이미 있던 계정 — 그대로 둠)"}[j["role"]], "· 새로 넣음" if j["added"] else "· 이미 있음")
     else:
         raise SystemExit(__doc__)

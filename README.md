@@ -22,11 +22,15 @@
   - 연동할 곳 더하고 빼기 · 대신 적기 · 로그인 바꾸기는 아직 연동 준비 내부 화면에서 한다.
   - 시험: `node tools/test_ob.js <연동 준비 onboarding-prototype/backend 폴더>` — 진짜 연동 준비 뒷단 코드(가짜 Apps Script 위)에 붙여 obnew · obdocs · obput 을 돌린다.
 - **고객사 더하기**(12/15~): 보드 「고객사 단계」 머리의 「+ 고객사 더하기」. 판에 없는 고객사를 새로 넣고, 이어서 연동 준비 페이지 만들기 폼을 연다. ax brands 등록(gl-brands)은 화면이 못 하므로 문서에 `ax:{state:"wait", rows:[고객사 행, 브랜드 행], slack|kakao}` 로 남기고, 세션이 gl-brands 로 등록한 뒤 `ax.state` 를 `done` 으로 바꾼다(상세판 머리 · 내 할 일에 「등록 대기」 줄).
+- **범위현황판**(12/20~): 고객사 상세판 위쪽 「범위현황판」 칸(「+ 판 넣기」 · 고치기 · 빼기), 단계 카드 한 줄, 모아 보는 탭 `#scope`. 데이터는 `customers/<id>.scopes` 배열. 판은 Claude 아티팩트라 공유는 그 판의 공유 메뉴에서 하고, 공유했으면 「공유했음」을 켠다. **판을 새로 만든 세션은 여기에도 한 줄 넣는다** — 배열이라 기존 것까지 통째로 보낸다.
+- **보기 전용 계정**(12/20~): 시트 「허용 명단」 C열 「권한」에 글자(보기)가 있으면 브랜드 현황 · 계정 현황 · 범위현황판 세 탭만 보인다. 추리는 일은 뒷단 `viewer_` 가 하고(적어 둔 칸만 보냄) 나머지 op 는 모두 막힌다. 할 일 · 메모 · 결정 이력 · 비용 · 문의 · 질문 답 · 로그인 값은 응답에 없다. 한 줄 현황(`flag`)과 범위판 `note` 는 보이므로 보여도 되는 말만 적는다.
+  - 넣기: `python tools/board.py allowview <회사 메일> <메모>` (보기 권한만 줄 수 있다. 전체 권한 · 빼기는 시트에서 직접). 바뀐 권한은 5분 안에 반영.
+  - 시험: `node tools/test_view.js`. 화면은 `OPS_DEV_ROLE=view python tools/dev.py <데이터 폴더> <사진 폴더>`.
 - **담당 아님 고객사**: 맨 아래 접힘. 지우지 않고 숨겨 둔 곳. 여기서 「담당으로」 단계를 고르면 위로 올라온다.
 
 ## 데이터 모양
 
-- `customers/<id>`: name · ord · **stage**(1~6 = 담당 — 계약 전 1 검토 · 2 미팅 대기 · 3 고객 결정 대기 / 계약 후 4 준비물 받기 · 5 개발 중 · 6 배포 후, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · **ax**(`{state:"wait"|"done", rows}` ax brands 등록) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk
+- `customers/<id>`: name · ord · **stage**(1~6 = 담당 — 계약 전 1 검토 · 2 미팅 대기 · 3 고객 결정 대기 / 계약 후 4 준비물 받기 · 5 개발 중 · 6 배포 후, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · **ax**(`{state:"wait"|"done", rows}` ax brands 등록) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk · **scopes**(`[{l 이름, u 링크, at 기준일, s draft|talk|fix|"", note 한 줄, open 공유했나, files:[{l,u}]}]`)
 - `tasks/<id>`: cust · title · owner · due · pr · status · doneAt · note · created · **mine**(y 맞음 · n 아님 · u 모르겠음, 없으면 확인 필요) · mineAt
 - `meta/info.asOf`, `meta/playbook`(단계별 체크리스트)
 - 쓰기: `python tools/board.py write ops.json` — ifVersion 필수, update 는 깊은 합치기(배열은 통째로 바뀜).

@@ -1,6 +1,7 @@
 """이 PC 에서 운영 보드 시험: 화면 + 가짜 뒷단(Code.js 와 같은 규칙)을 http://localhost:4190 에 띄운다.
 
   python tools/dev.py <데이터 폴더> [<연동 준비 사진 폴더>]   # customers.json · tasks.json · meta.json (dump 형식). 쓰기는 메모리에만
+  OPS_DEV_ROLE=view 를 주면 보기 전용 계정으로 연다. 추리는 것은 진짜 Code.js 가 한다(tools/viewer_run.js)
 
 연동 준비 사진 폴더(snap.json = 연동 준비 list · get 을 읽기만 해서 받아 둔 것, meta.json = 질문 이름표 · 카드 단계 · 곳 목록)를 주면
 op "ob" 가 그 사진의 숫자를 내고, 운영 보드 안에서 질문 답 · 계정 카드를 보고 고치는 op 셋(obdocs · obput · obreview)이 켜진다.
@@ -160,12 +161,21 @@ def ob_list():
     rows += list(OB_MADE.values())
     return {"ok": True, "on": True, "at": datetime.now(timezone.utc).isoformat(), "rows": rows, "site": site, "sitePlain": "https://plain.example.invalid/", "admin": site + "admin.html"}
 
+# ---------- 보기 전용 계정 흉내(OPS_DEV_ROLE=view): 추리는 일은 진짜 Code.js 의 viewer_ 를 node 로 돌려서 한다(규칙을 두 번 적지 않게)
+VIEW = os.environ.get("OPS_DEV_ROLE") == "view"
+
+def viewer(req):
+    import subprocess
+    r = subprocess.run(["node", str(ROOT / "tools" / "viewer_run.js")], input=json.dumps({"req": req, "rev": REV[0], "docs": DOCS, "ob": (SNAP or {"docs": {}})["docs"]}, ensure_ascii=False).encode("utf-8"), capture_output=True)
+    if r.returncode: print(r.stderr.decode("utf-8", "replace"), flush=True)
+    return json.loads(r.stdout.decode("utf-8"))
+
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=str(ROOT), **k)
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.startswith("/config.js"):
-            b = b'window.OPS_CFG={api:"/api",clientId:"dev",devToken:"dev",sample:%s};' % (b"true" if SNAP else b"false")
+            b = b'window.OPS_CFG={api:"/api",clientId:"dev",devToken:"dev",devRole:"%s",sample:%s};' % (b"view" if VIEW else b"edit", b"true" if SNAP else b"false")
             self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.end_headers(); self.wfile.write(b); return
         if self.path.startswith("/private"): self.send_error(404); return
         if self.path.startswith("/obfake/data.js"):
@@ -175,6 +185,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])).decode("utf-8"))
         if req.get("token") != "dev": res = {"ok": False, "code": "unauthenticated"}
+        elif VIEW: res = viewer(req)
         elif req["op"] == "list":
             res = {"ok": True, "rev": REV[0], "same": True} if req.get("rev") == REV[0] else {"ok": True, "rev": REV[0], "docs": DOCS}
         elif req["op"] == "write": res = write(req["ops"])
