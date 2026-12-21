@@ -25,7 +25,7 @@
 var CLIENT_ID = "5541179521-tjvhtaf85rucj148uc4tgdl9olkoloo4.apps.googleusercontent.com";
 // 세션 키의 SHA-256 (hex). 키 자체는 용석님 PC 의 private/session_key.txt 에만 있다
 var SESSION_KEY_SHA256 = "716086e302fac17eed99f69d8a8464da826f72f540fc5d07f47b199508d22883";
-var VERSION = "2026-12-20.1";
+var VERSION = "2026-12-22.1";
 
 var TOKEN_DAYS = 14;
 var CHUNK = 45000; // 셀 하나 5만 자 한도보다 조금 작게 잘라 여러 칸에 나눠 담는다
@@ -215,8 +215,9 @@ function list_(clientRev) {
 }
 
 /* ---------- 보기 전용 계정 ----------
- * 받을 수 있는 것은 셋뿐: 브랜드 현황 · 계정 카드 상태 · 범위현황판 링크. 새 칸이 생겨도 여기 적지 않으면 나가지 않는다(적은 것만 보냄).
- * 나가지 않는 것: 할 일 · 메모 · 결정 이력 · 비용 · 문의 · 질문 답 · 고객사 로그인 아이디/비밀번호 · 고객사 링크 토큰 · 고객이 보낸 계정 값 · 단계 메모
+ * 받을 수 있는 것은 여섯: 브랜드 현황 · 계정 카드 상태 · 범위현황판 링크 · 일정 · 비용 · 홈페이지 문의(뒤 셋은 12/22 용석님 요청). 보기만 된다.
+ * 새 칸이 생겨도 여기 적지 않으면 나가지 않는다(적은 것만 보냄). 일정에 뜨는 할 일은 마감일 있는 것의 제목 · 공 · 마감까지, 메모는 안 나간다.
+ * 나가지 않는 것: 할 일 메모 · 고객사 메모 · 결정 이력 · 질문 답 · 고객사 로그인 아이디/비밀번호 · 고객사 링크 토큰 · 고객이 보낸 계정 값 · 단계 메모
  */
 function viewer_(req) {
   if (req.op === "list") {
@@ -224,7 +225,7 @@ function viewer_(req) {
     if (req.rev !== undefined && Number(req.rev) === rev) return { ok: true, rev: rev, same: true, role: "view" };
     var all = readAll_(), docs = {};
     for (var p in all) {
-      var d = p.indexOf("customers/") === 0 ? viewCust_(all[p].data) : p === "meta/info" ? { asOf: String(all[p].data.asOf || "").split("(")[0].trim() } : null;
+      var d = viewDoc_(p, all[p].data);
       if (d) docs[p] = { data: d, version: all[p].version, updatedAt: all[p].updatedAt };
     }
     return { ok: true, rev: rev, docs: docs, role: "view" };
@@ -235,21 +236,31 @@ function viewer_(req) {
 
 function pick_(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined && o[k] !== null) r[k] = o[k]; }); return r; }
 
-/* 담당 고객사는 현황까지, 담당 아님 고객사는 범위현황판이 있을 때만 이름과 그 링크 */
+function viewDoc_(p, d) {
+  if (p.indexOf("customers/") === 0) return viewCust_(d);
+  if (p.indexOf("tasks/") === 0) return d.due ? pick_(d, ["cust", "title", "owner", "due", "pr", "status"]) : null;
+  if (p.indexOf("leads/") === 0) return pick_(d, ["at", "src", "co", "name", "email", "phone", "vol", "q", "status", "memo"]);
+  if (p === "meta/pricing") return pick_(d, ["asOf", "note", "std", "rules", "cust", "open", "links"]);
+  if (p === "meta/info") return { asOf: String(d.asOf || "").split("(")[0].trim() };
+  return null;
+}
+
+/* 담당 고객사는 현황까지, 담당 아님 고객사는 이름 · 브랜드 · 범위현황판 · 일정만 */
 function viewCust_(c) {
   var st = Number(c.stage) || 0, sc = (Array.isArray(c.scopes) ? c.scopes : []).map(function (s) {
     var o = pick_(s, ["l", "at", "s", "note", "open"]);
     if (s.open) o.u = s.u; // 공유 전인 판은 링크를 보내지 않는다(눌러도 안 열린다)
     return o;
   });
-  if (!st) return sc.length ? Object.assign(pick_(c, ["name", "ord", "brands"]), { scopes: sc }) : null;
+  var sd = (Array.isArray(c.sched) ? c.sched : []).filter(function (x) { return x.toldDate || x.intDate; }).map(function (x) { return pick_(x, ["w", "told", "toldDate", "int", "intDate", "by", "c"]); });
+  if (!st) return Object.assign(pick_(c, ["name", "ord", "brands"]), { scopes: sc, sched: sd });
   var o = pick_(c, ["name", "ord", "stage", "flag", "co", "brands", "noname"]);
   o.scopes = sc;
   o.lines = {};
   ["ai", "phone", "zt"].forEach(function (k) {
     if (c.lines && Array.isArray(c.lines[k]) && c.lines[k].length) o.lines[k] = c.lines[k].map(function (x) { return pick_(x, ["n", "s"]); });
   });
-  o.sched = (Array.isArray(c.sched) ? c.sched : []).filter(function (x) { return x.toldDate; }).map(function (x) { return pick_(x, ["w", "told", "toldDate"]); });
+  o.sched = sd;
   return o;
 }
 

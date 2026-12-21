@@ -316,7 +316,7 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
 .sch{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:4px}
 .acp{display:flex;align-items:center;gap:8px;font-size:13px}
 .vg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
-body.ro #vBoard,body.ro #vCal,body.ro #vOb,body.ro #vCost,body.ro #vLead,body.ro #vCust,body.ro nav.tabs:not(.vt),body:not(.ro) #vView{display:none!important}
+body.ro #vBoard,body.ro #vOb,body.ro #vCust,body.ro nav.tabs:not(.vt),body:not(.ro) #vView{display:none!important}
 
 @media(max-width:1000px){.lanes{grid-template-columns:minmax(0,1fr)}.lanec{min-height:0}.two{grid-template-columns:minmax(0,1fr)}.addf{grid-template-columns:1fr 1fr}.addf input[name=title]{grid-column:1/-1}}
 @media(max-width:700px){header{position:static}.trow{grid-template-columns:22px minmax(0,1fr)}.tside{grid-column:2;justify-content:flex-start}.fl{margin-left:0}nav.tabs{margin-left:0}
@@ -1082,8 +1082,10 @@ function evts(cust){
  const R={told:0,int:1,task:2};
  return out.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:R[a.k]-R[b.k]);
 }
+/* 보기 전용 계정은 담당 고객사만 상세판이 있다 */
+const canGo=id=>!!custs[id]&&(!RO()||isMyCust(id));
 function evHTML(e,showCust){
- return `<button type="button" class="ev${e.k==="task"?"":" "+e.k}${e.late?" late":""}${e.done?" done":""}${e.c?" ctr":""}"${e.cu?` data-go="${esc(e.cu)}"`:""} title="${esc(e.ti)}">${showCust&&e.cu?`<b>${esc(cname(e.cu))}</b> · `:""}${e.k==="int"?"(내부) ":""}${e.c?"[계약] ":""}${e.k==="task"&&e.late?"지남 · ":""}${esc(e.t)}</button>`;
+ return `<button type="button" class="ev${e.k==="task"?"":" "+e.k}${e.late?" late":""}${e.done?" done":""}${e.c?" ctr":""}"${e.cu&&canGo(e.cu)?` data-go="${esc(e.cu)}"`:""} title="${esc(e.ti)}">${showCust&&e.cu?`<b>${esc(cname(e.cu))}</b> · `:""}${e.k==="int"?"(내부) ":""}${e.c?"[계약] ":""}${e.k==="task"&&e.late?"지남 · ":""}${esc(e.t)}</button>`;
 }
 function calHTML(ev,ym,showCust){
  const [y,m]=ym;const first=new Date(y,m,1),last=new Date(y,m+1,0);
@@ -1185,7 +1187,7 @@ function renderCost(){
  if(!PRICE.std){v.innerHTML=`<div class="box"><p class="empty">아직 비용 데이터가 없습니다. 세션에 「운영 보드 비용 탭 채워 줘」라고 하면 넣습니다.</p></div>`;return}
  const lk=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t||"근거")}</a>`:"";
  const cu=[...(PRICE.cust||[])].sort((a,b)=>{const sa=stageOf(a.id)||9,sb=stageOf(b.id)||9;return sa-sb});
- const nm=x=>x.id&&custs[x.id]?`<button type="button" class="cchip" data-go="${esc(x.id)}">${esc(cname(x.id))}</button>`:`<b>${esc(x.name)}</b>`;
+ const nm=x=>x.id&&canGo(x.id)?`<button type="button" class="cchip" data-go="${esc(x.id)}">${esc(cname(x.id))}</button>`:`<b>${esc(x.name)}</b>`;
  v.innerHTML=`<div class="sech" style="margin-top:6px"><h2>비용</h2><p>${esc(PRICE.note||"")} · 기준 ${esc(PRICE.asOf||"")}</p></div>
  ${(()=>{const box=g=>`<div class="box"><h3>${esc(g.g)} 표준 단가</h3><table class="stack"><thead><tr><th>항목</th><th>단위</th><th class="n">금액</th><th>메모</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="src">${esc(r[1])}</td><td class="n"><b>${esc(r[2])}</b></td><td class="src">${esc(r[3]||"")}</td></tr>`).join("")}</tbody></table><p class="src" style="margin-top:8px">근거 — ${esc(g.src||"")} ${lk(g.u,"슬랙")}</p></div>`;const sm=(PRICE.std||[]).filter(g=>g.rows.length<=4),bg=(PRICE.std||[]).filter(g=>g.rows.length>4);
   return `<div class="sec two">${sm.map(box).join("")}</div>${bg.map(g=>`<div class="sec">${box(g)}</div>`).join("")}`})()}
@@ -1194,12 +1196,12 @@ function renderCost(){
  </tbody></table><p class="tip" style="margin:6px 0">슬랙 · 판 기록에서 모은 값입니다. 실제 발행 금액은 청구 시트가 정본입니다.</p></div></div>
  <div class="sec two"><div class="box"><h3>청구 규칙</h3><ul class="nx">${(PRICE.rules||[]).map(r=>`<li>${esc(r.t)} <span class="src">— ${esc(r.src||"")} ${lk(r.u,"보기")}</span></li>`).join("")}</ul></div>
   <div class="box"><h3>아직 정하지 않은 것 (${(PRICE.open||[]).length})</h3><ul class="nx">${(PRICE.open||[]).map(o=>`<li>${esc(o.t)} <span class="bdg ow">${esc(o.who||"")}</span> ${lk(o.u,"질문 보기")}</li>`).join("")}</ul></div></div>
- <div class="sec"><div class="box"><h3>정본 · 원본</h3><ul class="nx">${(PRICE.links||[]).map(l=>`<li>${lk(l.u,l.t)}</li>`).join("")}</ul><p class="tip" style="margin-top:6px">값을 고치려면 세션에 「비용 탭 고쳐 줘」라고 하면 됩니다(문서 meta/pricing).</p></div></div>`;
+ <div class="sec"><div class="box"><h3>정본 · 원본</h3><ul class="nx">${(PRICE.links||[]).map(l=>`<li>${lk(l.u,l.t)}</li>`).join("")}</ul>${RO()?"":`<p class="tip" style="margin-top:6px">값을 고치려면 세션에 「비용 탭 고쳐 줘」라고 하면 됩니다(문서 meta/pricing).</p>`}</div></div>`;
 }
 /* 홈페이지 문의 (12/18) — 뒷단 pullLeads 가 Framer 폼 시트에서 leads/<id> 를 만든다. 화면은 상태 · 메모만 고친다 */
 let leads={},leadSpam=false;
 const LEADST=[["new","새 문의","s-n"],["contacted","연락함","s-w"],["meeting","미팅","s-d"],["drop","안 맞음","s-x"],["spam","스팸","s-t"]];
-function leadBadge(){const n=Object.values(leads).filter(d=>d.status==="new").length,e=$("#tabLeadN");if(e){e.textContent=n;e.hidden=!n}}
+function leadBadge(){const n=Object.values(leads).filter(d=>d.status==="new").length,l=document.querySelectorAll("#tabLeadN,#vtLeadN");for(const e of l){e.textContent=n;e.hidden=!n}}
 function renderLead(){
  const v=$("#vLead");if(!v)return;
  const all=Object.entries(leads).sort((a,b)=>String(b[1].at||"").localeCompare(String(a[1].at||"")));
@@ -1210,8 +1212,8 @@ function renderLead(){
  v.innerHTML=`<div class="sech" style="margin-top:6px"><h2>홈페이지 문의</h2><p>홈페이지 「도입 문의하기」 · 「무료 데이터 검토 신청」 폼으로 들어온 것 · 1분마다 받아 오고 #홈페이지-도입문의 슬랙에도 올라갑니다 · 새 문의 ${cnt("new")} · 연락함 ${cnt("contacted")} · 미팅 ${cnt("meeting")}</p></div>
  <div class="sec"><div class="panel" style="padding:4px 16px 10px">${l.length?`<table class="stack"><thead><tr><th>받은 때</th><th>회사 · 성함</th><th>연락처 · 이메일</th><th>궁금한 점</th><th>상태</th><th>메모</th></tr></thead><tbody>
   ${l.map(([id,d])=>`<tr><td class="src">${esc(d.at||"")}</td><td><b>${esc(d.co||"(회사명 없음)")}</b><br>${esc(d.name||"")}${sl(d)}</td><td>${tel(d.phone)}<br>${d.email?`<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`:""}</td><td style="white-space:pre-wrap;max-width:360px">${d.vol?`<span class="st s-t">월 ${esc(d.vol)}</span> `:""}${d.src&&d.src!=="홈페이지"?`<span class="src">${esc(d.src)}</span><br>`:""}${esc(d.q||"")}</td>
-  <td><select data-lead="${esc(id)}" aria-label="상태">${LEADST.map(([k,t])=>`<option value="${k}"${d.status===k?" selected":""}>${t}</option>`).join("")}</select></td>
-  <td><input data-leadmemo="${esc(id)}" value="${esc(d.memo||"")}" placeholder="누가 · 언제 연락했나" aria-label="메모" style="min-width:160px"></td></tr>`).join("")}
+  ${RO()?`<td>${(([,t,k])=>`<span class="st ${k}">${t}</span>`)(LEADST.find(x=>x[0]===d.status)||["",d.status||"새 문의","s-n"].map(esc))}</td><td>${esc(d.memo||"")}</td>`:`<td><select data-lead="${esc(id)}" aria-label="상태">${LEADST.map(([k,t])=>`<option value="${k}"${d.status===k?" selected":""}>${t}</option>`).join("")}</select></td>
+  <td><input data-leadmemo="${esc(id)}" value="${esc(d.memo||"")}" placeholder="누가 · 언제 연락했나" aria-label="메모" style="min-width:160px"></td>`}</tr>`).join("")}
  </tbody></table>`:`<p class="empty">아직 들어온 문의가 없습니다.</p>`}
  ${sp?`<p class="tip" style="margin:6px 0"><label><input type="checkbox" id="leadSpam"${leadSpam?" checked":""}> 스팸으로 걸러진 ${sp}건도 보기</label></p>`:""}</div></div>`;
 }
@@ -1268,7 +1270,8 @@ document.addEventListener("click",async e=>{const t=e.target;
  sv.disabled=true;if(await saveCust(id,{scopes:list})){scF=null;toast(del?"목록에서 뺐습니다.":"저장했습니다.");renderCust(view)}else sv.disabled=false});
 for(const ev of ["input","change"])document.addEventListener(ev,e=>{const k=scF&&/^scF(l|u|at|s|note|open)$/.exec(e.target.id||"");if(k)scF[k[1]]=k[1]==="open"?e.target.checked:e.target.value});
 
-/* ---------- 보기 전용 화면 ---------- 뒷단이 추려 준 것(브랜드 · 계정 · 범위현황판)만 있다. 고치는 단추는 없다 */
+/* ---------- 보기 전용 화면 ---------- 뒷단이 추려 준 것(브랜드 · 계정 · 범위현황판 · 일정 · 비용 · 문의)만 있다. 고치는 단추는 없다.
+   일정 · 비용 · 문의는 전체 화면의 칸(#vCal · #vCost · #vLead)을 그대로 쓴다 */
 const RO=()=>document.body.classList.contains("ro");
 let VACC=null,vaErr="";
 const vCount=id=>{const l=VACC?.acc?.[id]?.cards||[],n=s=>l.filter(c=>c.s===s).length;return {all:l.length,ok:n("ok"),sent:n("sent"),redo:n("redo"),got:n("ok")+n("sent")}};
@@ -1289,23 +1292,29 @@ function vAccHTML(){const ids=custIds().filter(isMyCust).sort((a,b)=>stageOf(a)-
  ${vaErr?`<p class="status bad">${esc(vaErr)}</p>`:""}${!VACC?(vaErr?"":`<p class="empty">불러오는 중입니다.</p>`):`<div class="box"><table class="stack"><thead><tr><th>고객사</th><th>받음 / 전체</th><th class="n">확인됨</th><th class="n">확인 대기</th><th class="n">다시 요청</th><th class="n">아직</th><th style="padding-left:18px">마지막 변경</th></tr></thead><tbody>${on.map(id=>{const n=vCount(id);return `<tr class="rowlink" data-go="${esc(id)}"><td><b>${esc(cname(id))}</b></td><td>${vBar(n)}</td><td class="n">${n.ok}</td><td class="n">${n.sent}</td><td class="n">${n.redo}</td><td class="n">${n.all-n.ok-n.sent-n.redo}</td><td class="src" style="padding-left:18px">${esc(obUpd(VACC.acc[id].upd))}</td></tr>`}).join("")}</tbody></table></div>
  ${off.length?`<p class="src" style="margin-top:10px">연동 준비 페이지가 아직 없는 곳: ${off.map(id=>esc(cname(id))).join(" · ")}</p>`:""}`}`}
 function vOneHTML(id){const c=custs[id];if(!c||!isMyCust(id))return `<p class="empty">볼 수 있는 고객사가 아닙니다. <a href="#board">브랜드 현황으로</a></p>`;
- const st=stageOf(id),n=vCount(id),sc=(Array.isArray(c.sched)?c.sched:[]).slice().sort((a,b)=>a.toldDate<b.toldDate?-1:1);
+ const st=stageOf(id),n=vCount(id),sc=(Array.isArray(c.sched)?c.sched:[]).filter(x=>x.toldDate).sort((a,b)=>a.toldDate<b.toldDate?-1:1);
  return `<a class="back" href="#board">← 브랜드 현황</a><div class="hd"><div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center"><h2 style="font-size:22px">${esc(c.name)}</h2><span class="st s-n">${st}단계 · ${esc(STAGES[st-1][1])}</span>${c.noname?`<span class="warnbox">씨에스쉐어링 명의 · 제너러티브랩 이름 금지</span>`:""}</div>
- ${c.flag?`<div style="font-size:14px;color:var(--sub)">${esc(c.flag)}</div>`:""}<div class="row"><span><span class="k">회사</span>${esc(c.co)}</span>${c.brands?`<span><span class="k">브랜드</span>${esc(c.brands)}</span>`:""}</div></div>
+ ${c.flag?`<div style="font-size:14px;color:var(--sub)">${esc(c.flag)}</div>`:""}<div class="row"><span><span class="k">회사</span>${esc(c.co)}</span>${c.brands?`<span><span class="k">브랜드</span>${esc(c.brands)}</span>`:""}</div>${costLine(id)}</div>
  <div class="sec box"><h3>범위현황판</h3>${scopesOf(c).map(x=>`<div class="scp"><div><div class="t">${esc(x.l||"범위현황판")} ${scSt(x)}</div><div class="m">${scMeta(x)}</div></div><div class="r">${scOpen(x)}</div></div>`).join("")||`<p class="empty" style="padding-left:0">아직 없습니다.</p>`}</div>
  <div class="sec box"><h3>진척도</h3>${LINES.filter(([k])=>c.lines?.[k]).map(([k,l])=>`<div class="line"><div class="lt"><h3>${esc(l)}</h3></div><div class="lane" style="margin-top:8px">${c.lines[k].map((x,i)=>`<span class="pill ${esc(x.s)}" style="cursor:default" title="${esc(SN[x.s]||"")}">${i+1}. ${esc(x.n)}</span>`).join(`<span class="arrow" aria-hidden="true">›</span>`)}</div></div>`).join("")||`<p class="empty">아직 고른 서비스가 없습니다.</p>`}<div class="legend">파랑 진행 중 · 노랑 남 기다림 · 빨강 막힘 · 초록 끝 · 점선 아직</div></div>
  <div class="sec box"><h3>계정 ${n.all?`<span class="src">받음 ${n.got}/${n.all} · 확인 대기 ${n.sent} · 다시 요청 ${n.redo}</span>`:""}</h3>${vCardsHTML(id)}</div>
  <div class="sec box"><h3>고객에게 말한 날</h3>${sc.length?`<table class="stack"><thead><tr><th>날짜</th><th>무엇</th></tr></thead><tbody>${sc.map(x=>`<tr${x.toldDate<TODAY?' class="src"':""}><td>${esc(x.told||x.toldDate)}</td><td>${esc(x.w)}</td></tr>`).join("")}</tbody></table>`:`<p class="empty" style="padding-left:0">적힌 날이 없습니다.</p>`}</div>`}
+const VFULL={cal:renderCal,cost:renderCost,lead:renderLead};
 function renderView(){if(!ready.c)return;status("");
- const h=location.hash.replace("#",""),one=h.startsWith("c-")?h.slice(2).split("/")[0]:"",k=one?"board":["acc","scope"].includes(h)?h:"board";
+ const h=location.hash.replace("#",""),one=h.startsWith("c-")?h.slice(2).split("/")[0]:"",k=one?"board":["acc","scope","cal","cost","lead"].includes(h)?h:"board",full=VFULL[k];
  for(const a of document.querySelectorAll("nav.vt .tab")){const on=a.getAttribute("href")==="#"+k;a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
+ $("#vCal").hidden=k!=="cal";$("#vCost").hidden=k!=="cost";$("#vLead").hidden=k!=="lead";$("#vView").hidden=!!full;
+ if(full){$("#vView").innerHTML="";full();return}
  $("#vView").innerHTML=one?vOneHTML(one):k==="acc"?vAccHTML():k==="scope"?scopeListHTML():vBrandHTML()}
-async function loadVacc(){if(!window.opsViewAcc)return;try{VACC=await window.opsViewAcc();vaErr=""}catch(err){vaErr="계정 현황을 받지 못했습니다("+(err?.code||"오류")+"). 1분 뒤 다시 받습니다."}renderView()}
+async function loadVacc(){if(!window.opsViewAcc)return;try{VACC=await window.opsViewAcc();vaErr=""}catch(err){vaErr="계정 현황을 받지 못했습니다("+(err?.code||"오류")+"). 1분 뒤 다시 받습니다."}if(!VFULL[location.hash.slice(1)])renderView()}
 function startView(){
  document.body.classList.add("ro");
- if(!$("nav.vt")){const n=document.createElement("nav");n.className="tabs vt";n.setAttribute("aria-label","화면");n.innerHTML=`<a class="tab" href="#board">브랜드 현황</a><a class="tab" href="#acc">계정 현황</a><a class="tab" href="#scope">범위현황판</a>`;$("nav.tabs").after(n)}
+ if(!$("nav.vt")){const n=document.createElement("nav");n.className="tabs vt";n.setAttribute("aria-label","화면");n.innerHTML=`<a class="tab" href="#board">브랜드 현황</a><a class="tab" href="#acc">계정 현황</a><a class="tab" href="#scope">범위현황판</a><a class="tab" href="#cal">일정</a><a class="tab" href="#cost">비용</a><a class="tab" href="#lead">문의<span class="tcnt warn" id="vtLeadN" hidden></span></a>`;$("nav.tabs").after(n)}
  db.doc("meta/info").onSnapshot(s=>{$("#asof").textContent=`${s.exists?`데이터 기준 ${s.data().asOf||""} · `:""}보기 전용`},()=>{});
  db.collection("customers").onSnapshot(s=>{custs={};for(const d of s.docs)custs[d.id]=d.data();ready.c=true;renderView()},()=>{});
+ db.doc("meta/pricing").onSnapshot(s=>{PRICE=s.exists?s.data():{};renderView()},()=>{});
+ db.collection("tasks").onSnapshot(s=>{tasks={};for(const d of s.docs)tasks[d.id]=d.data();renderView()},()=>{});
+ db.collection("leads").onSnapshot(s=>{leads={};for(const d of s.docs)leads[d.id]=d.data();leadBadge();renderView()},()=>{});
  loadVacc();setInterval(()=>{if(!document.hidden)loadVacc()},60000);
 }
 function route(){

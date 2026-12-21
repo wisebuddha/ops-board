@@ -34,12 +34,13 @@ c.SESSION_KEY_SHA256 = crypto.createHash("sha256").update(KEY).digest("hex");
 const SECRET = "새면안됨";
 const docs = {
   "customers/a": { version: 3, updatedAt: "", data: { name: "가나", ord: 1, stage: 4, flag: "진행 중", co: "가나", brands: "가", ob: { id: "aaaaaaaaaaaa" }, client: SECRET, talk: SECRET, ours: SECRET, cond: SECRET, svc: { ai: SECRET }, log: [{ m: SECRET }], dec: [{ t: SECRET }], notes: [SECRET], recv: [{ t: SECRET }], links: [{ u: SECRET }], chk: { x: SECRET }, ax: { x: SECRET }, newField: SECRET,
-    sched: [{ w: "오픈", told: "12/29", toldDate: "2026-12-29", int: SECRET, by: SECRET }, { w: SECRET, int: SECRET, intDate: "2026-12-30" }], lines: { ai: [{ n: "범위 확정", s: "n", t: SECRET }], bill: [{ n: SECRET, s: "n" }] },
+    sched: [{ w: "오픈", told: "12/29", toldDate: "2026-12-29", int: "12/28 안", by: "통화", x: SECRET }, { w: "안쪽 날", int: "12/30", intDate: "2026-12-30" }, { w: SECRET, int: SECRET }], lines: { ai: [{ n: "범위 확정", s: "n", t: SECRET }], bill: [{ n: SECRET, s: "n" }] },
     scopes: [{ l: "판1", u: "https://x.invalid/1", open: 1, s: "draft", note: "한 줄", at: "2026-12-20", files: [{ l: SECRET, u: SECRET }] }, { l: "판2", u: "https://" + SECRET, open: 0 }] } },
-  "customers/b": { version: 1, updatedAt: "", data: { name: "담당아님" + SECRET } },
+  "customers/b": { version: 1, updatedAt: "", data: { name: "담당아님", co: SECRET, flag: SECRET, notes: [SECRET], lines: { ai: [{ n: SECRET }] }, sched: [{ w: "계약", toldDate: "2026-12-31", x: SECRET }] } },
   "customers/d": { version: 1, updatedAt: "", data: { name: "판만", flag: SECRET, scopes: [{ l: "판", u: "https://x.invalid/2", open: 1 }] } },
-  "tasks/t": { version: 1, updatedAt: "", data: { title: SECRET } }, "leads/l": { version: 1, updatedAt: "", data: { co: SECRET } },
-  "meta/pricing": { version: 1, updatedAt: "", data: { x: SECRET } }, "meta/playbook": { version: 1, updatedAt: "", data: { x: SECRET } }, "meta/obmeta": { version: 1, updatedAt: "", data: { x: SECRET } },
+  "tasks/t": { version: 1, updatedAt: "", data: { title: "견적 보내기", cust: "a", due: "2026-12-23", owner: "나", status: "open", note: SECRET, mine: SECRET } }, "tasks/nodue": { version: 1, updatedAt: "", data: { title: SECRET, due: "" } },
+  "leads/l": { version: 1, updatedAt: "", data: { co: "문의회사", phone: "010-0000-0000", q: "궁금", status: "new", memo: "연락함", tries: SECRET, page: SECRET } },
+  "meta/pricing": { version: 1, updatedAt: "", data: { std: [{ g: "AI", rows: [] }], cust: [{ id: "a", month: "1원" }], x: SECRET } }, "meta/playbook": { version: 1, updatedAt: "", data: { x: SECRET } }, "meta/obmeta": { version: 1, updatedAt: "", data: { x: SECRET } },
   "meta/info": { version: 1, updatedAt: "", data: { asOf: "12/20", memo: SECRET } },
 };
 c.readAll_ = () => docs;
@@ -51,11 +52,19 @@ let n = 0; const t = (name, fn) => { fn(); n++; console.log("  통과 " + name);
 
 t("명단에 없으면 못 들어온다", () => assert.strictEqual(post({ op: "list", token: tok("x@generativelab.co.kr") }).code, "unauthenticated"));
 t("전체 계정은 지금처럼 다 받는다", () => { const r = post({ op: "list", token: tok("full@generativelab.co.kr") }); assert.strictEqual(r.role, "edit"); assert.strictEqual(Object.keys(r.docs).length, Object.keys(docs).length); });
-t("보기 계정: 세 가지만 받고 나머지 값은 하나도 없다", () => {
+t("보기 계정: 정한 여섯 가지만 받고 나머지 값은 하나도 없다", () => {
   const r = post({ op: "list", token: tok("ceo@generativelab.co.kr") });
-  assert.strictEqual(r.role, "view"); assert.deepStrictEqual(Object.keys(r.docs).sort(), ["customers/a", "customers/d", "meta/info"]);
+  assert.strictEqual(r.role, "view"); assert.deepStrictEqual(Object.keys(r.docs).sort(), ["customers/a", "customers/b", "customers/d", "leads/l", "meta/info", "meta/pricing", "tasks/t"]);
   assert.ok(!JSON.stringify(r).includes(SECRET), JSON.stringify(r));
   assert.strictEqual(r.docs["customers/a"].data.scopes[0].u, "https://x.invalid/1"); assert.strictEqual(r.docs["customers/a"].data.scopes[1].u, undefined);
+});
+t("보기 계정: 일정 · 비용 · 문의가 제대로 온다", () => {
+  const d = post({ op: "list", token: tok("ceo@generativelab.co.kr") }).docs;
+  assert.deepStrictEqual(d["customers/a"].data.sched.map((x) => x.w), ["오픈", "안쪽 날"]); assert.strictEqual(d["customers/a"].data.sched[0].int, "12/28 안");
+  assert.deepStrictEqual(d["customers/b"].data, { name: "담당아님", scopes: [], sched: [{ w: "계약", toldDate: "2026-12-31" }] });
+  assert.deepStrictEqual(d["tasks/t"].data, { cust: "a", title: "견적 보내기", owner: "나", due: "2026-12-23", status: "open" });
+  assert.deepStrictEqual(d["leads/l"].data, { co: "문의회사", phone: "010-0000-0000", q: "궁금", status: "new", memo: "연락함" });
+  assert.strictEqual(d["meta/pricing"].data.cust[0].month, "1원");
 });
 t("보기 계정: 계정 현황은 상태만", () => { const r = post({ op: "viewacc", token: tok("ceo@generativelab.co.kr") }); assert.ok(!JSON.stringify(r).includes(SECRET)); assert.deepStrictEqual(r.acc.a.cards.map((x) => x.s), ["sent", "todo"]); });
 t("보기 계정: 고치는 것 · 다른 op 는 모두 막힌다", () => { for (const op of ["write", "ob", "obnew", "obdocs", "obput", "obdoc", "obreview", "leadcfg", "leadpull", "allowview", "nope", "toString", undefined]) assert.strictEqual(post({ op, ops: [{}], token: tok("ceo@generativelab.co.kr") }).code, "forbidden", String(op)); assert.strictEqual(wrote, 0); });
