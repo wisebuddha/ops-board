@@ -30,7 +30,7 @@
 
 ## 데이터 모양
 
-- `customers/<id>`: name · ord · **stage**(1~6 = 담당 — 계약 전 1 검토 · 2 미팅 대기 · 3 고객 결정 대기 / 계약 후 4 준비물 받기 · 5 개발 중 · 6 배포 후, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · **ax**(`{state:"wait"|"done", rows}` ax brands 등록) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk · **scopes**(`[{l 이름, u 링크, at 기준일, s draft|talk|fix|"", note 한 줄, open 공유했나, files:[{l,u}]}]`)
+- `customers/<id>`: name · ord · **stage**(1~6 = 담당 — 계약 전 1 검토 · 2 미팅 대기 · 3 고객 결정 대기 / 계약 후 4 준비물 받기 · 5 개발 중 · 6 배포 후, 없으면 담당 아님) · **ob**(`{id}` 연동 준비 고객사 짝) · **ax**(`{state:"wait"|"done", rows}` ax brands 등록) · flag · co · brands · entity · noname · client · talk · ours · svc · cond · sched · recv · notes · dec · lines · links · log · chk · **scopes**(`[{l 이름, u 링크, at 기준일, s draft|talk|fix|"", note 한 줄, open 공유했나, files:[{l,u}]}]`) · **vol**(월 문의 · 예상 월 요금, 견적용: `{at, ch:[{n 채널, v 월 건수|null, k in|may|out, src 근거}], r:[처리율 낮음,높음], base 월 운영관리비, per 완료건 단가, con 계약 금액이면 1, note}` — 보기 전용 계정에는 안 나감)
 - `tasks/<id>`: cust · title · owner · due · pr · status · doneAt · note · created · **mine**(y 맞음 · n 아님 · u 모르겠음, 없으면 확인 필요) · mineAt
 - `meta/info.asOf`, `meta/playbook`(단계별 체크리스트)
 - 쓰기: `python tools/board.py write ops.json` — ifVersion 필수, update 는 깊은 합치기(배열은 통째로 바뀜).

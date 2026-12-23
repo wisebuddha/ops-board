@@ -1245,7 +1245,24 @@ function scopeFormHTML(id){const f=scF;
 function scopeBoxHTML(id){const l=scopesOf(custs[id]),on=scF&&scF.id===id;
  return `<div class="sec box"><div class="sch"><h3>범위현황판</h3>${on?"":`<button type="button" class="chip" style="margin-left:auto" data-scnew="${esc(id)}">+ 판 넣기</button>`}</div>
  ${l.map((x,i)=>`<div class="scp"><div><div class="t">${esc(x.l||"범위현황판")} ${scSt(x)}</div><div class="m">${scMeta(x)}${(Array.isArray(x.files)?x.files:[]).filter(f=>okUrl(f.u)).map(f=>` · <a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.l)}</a>`).join("")}${x.open?"":" · 아직 공유 전 표시"}</div></div><div class="r">${scOpen(x)}${on?"":`<button type="button" class="chip" data-scedit="${esc(id)}|${i}">고치기</button>`}</div></div>${on&&scF.i===i?scopeFormHTML(id):""}`).join("")||`<p class="empty" style="padding-left:0">아직 없습니다. 판이 나오면 「+ 판 넣기」에 링크를 붙여 주세요.</p>`}
- ${on&&scF.i<0?scopeFormHTML(id):""}</div>`}
+ ${on&&scF.i<0?scopeFormHTML(id):""}${volBoxHTML(id)}</div>`}
+/* ---------- 월 문의 건수 · 예상 월 요금 (12/23) ---------- 견적용. 금액 · 건수는 내부 정보라 화면 코드에 적지 않고 문서에서만 받는다.
+   customers/<id>.vol = {at 기준일, ch:[{n 채널, v 월 건수(모르면 null), k "in" 견적에 넣음 | "may" 넣을지 미정 | "out" 뺌, src 근거}], r:[AI 처리율 낮음, 높음](없으면 전부 AI 가 끝낸 최대로 계산), base 월 운영관리비(원), per 완료건 단가(원), con 계약 금액이면 1(없으면 표준가), note} */
+const volOf=c=>{const v=c?.vol;if(!v||!Array.isArray(v.ch))return null;const sum=k=>v.ch.filter(x=>x.k===k&&+x.v>0).reduce((a,x)=>a+ +x.v,0),r=Array.isArray(v.r)&&v.r.length===2?v.r:null,has=+v.base>=0&&+v.per>0&&v.base!=null;
+ const fee=n=>!has||!n?null:(r||[100,100]).map(p=>+v.base+Math.round(n*p/100)*+v.per);
+ return {...v,r,inn:sum("in"),may:sum("may"),blank:v.ch.filter(x=>x.k!=="out"&&!(+x.v>0)).map(x=>x.n),fee}};
+const cnum=n=>Math.round(n).toLocaleString("ko-KR"),manw=n=>(Math.round(n/1000)/10).toLocaleString("ko-KR");
+const feeTxt=(v,n)=>{const f=v.fee(n);return !f?"":f[0]===f[1]?`최대 ${manw(f[1])}만 원`:`${manw(f[0])}~${manw(f[1])}만 원`};
+const VK={in:"",may:"넣을지 미정",out:"뺌"};
+const volCh=v=>v.ch.map(x=>`<div${x.k==="out"?' class="src"':""}>${esc(x.n)} <b>${+x.v>0?cnum(+x.v)+"건":"건수 모름"}</b>${VK[x.k]?` <span class="st s-t">${VK[x.k]}</span>`:""}${x.src?` <span class="src">${esc(x.src)}</span>`:""}</div>`).join("");
+const volFee=v=>{const a=feeTxt(v,v.inn),b=v.may?feeTxt(v,v.inn+v.may):"";return a||b?`${a?`<b>${a}</b>`:""}${b?`<div class="src">미정 채널까지 넣으면 ${b}</div>`:""}<div class="src">월 ${manw(+v.base)}만 + 완료건 ${cnum(+v.per)}원 · ${v.con?"계약 금액":"표준가"}</div>`:`<span class="src">${v.inn||v.may?"요금 조건 확인 필요":"건수부터 확인 필요"}</span>`};
+const volRate=v=>v.r?`${+v.r[0]}~${+v.r[1]}%`:`<span class="src">분석 전</span>`;
+function volListHTML(ids){const l=ids.filter(id=>volOf(custs[id]));if(!l.length)return"";
+ return `<div class="sec box"><h3>월 문의 건수 · 예상 월 요금</h3><p class="src" style="margin:0 0 6px">예상 월 요금 = 월 운영관리비 + AI가 끝낸 건수 × 완료건 단가. AI 처리율을 아직 모르는 곳은 전부 AI가 끝냈을 때의 최대 금액입니다. VAT · 구축비 · 실비 별도.</p>
+ <table class="stack"><thead><tr><th>고객사</th><th>월 문의</th><th>채널별</th><th>AI 처리율</th><th>예상 월 요금</th></tr></thead><tbody>${l.map(id=>{const v=volOf(custs[id]);return `<tr><td><button type="button" class="cchip" data-go="${esc(id)}">${esc(cname(id))}</button><div class="src">${stageOf(id)?`${stageOf(id)}단계`:""}${v.at?` · 기준 ${esc(md(v.at))}`:""}</div></td><td style="white-space:nowrap"><b>${v.inn?cnum(v.inn)+"건":"모름"}</b>${v.may?`<div class="src">미정 +${cnum(v.may)}건</div>`:""}</td><td>${volCh(v)}${v.note?`<div class="src" style="margin-top:4px">${esc(v.note)}</div>`:""}</td><td style="white-space:nowrap">${volRate(v)}</td><td style="min-width:190px">${volFee(v)}</td></tr>`}).join("")}</tbody></table>
+ <p class="tip" style="margin-top:6px">건수를 고치려면 세션에 「OO 월 문의 ○○건으로 고쳐 줘」라고 하면 됩니다.</p></div>`}
+function volBoxHTML(id){const v=volOf(custs[id]);if(!v)return"";
+ return `<div style="border-top:1px solid var(--line2);margin-top:10px;padding-top:10px"><div><b>월 문의 ${v.inn?cnum(v.inn)+"건":"모름"}</b>${v.may?` <span class="src">미정 채널 +${cnum(v.may)}건</span>`:""} · AI 처리율 ${volRate(v)}${v.at?` <span class="src">기준 ${esc(md(v.at))}</span>`:""}</div><div style="margin:6px 0">${volCh(v)}</div><div>예상 월 요금 ${volFee(v)}</div>${v.note?`<p class="src" style="margin:6px 0 0">${esc(v.note)}</p>`:""}</div>`}
 /* 모아 보기: 용석님 「범위현황판」 탭과 보기 전용 화면이 같이 쓴다 */
 function scopeListHTML(){
  const ids=custIds(),byStage=(a,b)=>(stageOf(a)||9)-(stageOf(b)||9),have=ids.filter(id=>scopesOf(custs[id]).length).sort(byStage),none=ids.filter(id=>isMyCust(id)&&!scopesOf(custs[id]).length).sort(byStage);
@@ -1254,6 +1271,7 @@ function scopeListHTML(){
  const mine=have.filter(isMyCust),oth=have.filter(id=>!isMyCust(id));
  return `<div class="sech" style="margin-top:6px"><h2>범위현황판</h2><p>판이 있는 고객사 ${have.length}곳 · 담당 중 아직 없는 곳 ${none.length}곳</p></div>
  <div class="box">${mine.length?tb(mine):`<p class="empty">아직 없습니다.</p>`}</div>
+ ${volListHTML(ids.filter(isMyCust).sort(byStage))}
  ${none.length?`<div class="sec box"><h3>담당 중 판이 아직 없는 곳</h3><p class="row" style="display:flex;flex-wrap:wrap;gap:6px;margin:0">${none.map(id=>`<button type="button" class="cchip" data-go="${esc(id)}">${esc(cname(id))}</button>`).join("")}</p></div>`:""}
  ${oth.length?`<div class="sec box"><h3>담당 아님 고객사</h3>${tb(oth)}</div>`:""}`}
 function renderScope(){$("#vScope").innerHTML=scopeListHTML()}
