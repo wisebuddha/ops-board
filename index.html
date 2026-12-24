@@ -311,6 +311,7 @@ dialog.ask::backdrop{background:rgba(16,24,40,.45)}
 .scp .t{font-weight:700;font-size:15px}
 .scp .m{font-size:13px;color:var(--sub);margin-top:2px}
 .scp .r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+@media(max-width:700px){.scp{grid-template-columns:minmax(0,1fr)}.scp .r{justify-content:flex-start}}
 .scf{display:grid;gap:12px;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:10px}
 .scf select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px;background:var(--bg);min-height:36px}
 .sch{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:4px}
@@ -1223,7 +1224,8 @@ document.addEventListener("change",async e=>{const t=e.target;
  const patch=t.dataset.lead?{status:t.value}:{memo:t.value};t.disabled=true;
  try{await db.doc("leads/"+id).update(patch);status(t.dataset.lead?"상태를 바꿨습니다.":"메모를 저장했습니다.")}catch(err){status("저장하지 못했습니다: "+(err?.code||"오류"),true)}finally{t.disabled=false}});
 /* ---------- 범위현황판 ----------
-   customers/<id>.scopes = [{l 이름, u 링크, at 기준일, s 상태(draft|talk|fix|""), note 한 줄, open 공유했나, files:[{l,u}]}]
+   customers/<id>.scopes = [{l 이름, u 링크, at 기준일, s 상태(draft|talk|fix|""), note 한 줄, open 공유했나, cu 고객용(보기 전용) 판 링크, copen 고객용 판을 공유했나, files:[{l,u}]}]
+   u 는 우리가 고르고 고치는 내부용(세일즈) 판, cu 는 고객에게 보내는 판. 보기 전용 계정에는 뒷단이 cu 를 보내지 않는다
    판 자체는 Claude 아티팩트라 공유는 그 판의 공유 메뉴에서 한다. 여기 open 은 「공유했다」는 표시일 뿐 */
 const SCS={"":["상태 안 적음","s-t"],draft:["초안","s-w"],talk:["고객과 고르는 중","s-n"],fix:["확정","s-d"]};
 const scopesOf=c=>Array.isArray(c?.scopes)?c.scopes:[];
@@ -1231,23 +1233,28 @@ const okUrl=u=>/^https:\/\//.test(u||"");
 const scSt=x=>{const [l,k]=SCS[x.s]||SCS[""];return `<span class="st ${k}">${l}</span>`};
 const scMeta=x=>[x.at?`기준 ${md(x.at)}`:"",x.note||""].filter(Boolean).map(esc).join(" · ");
 const scOpen=x=>okUrl(x.u)?`<a class="btn" href="${esc(x.u)}" target="_blank" rel="noopener">판 열기</a>`:`<span class="src">아직 공유 전</span>`;
-let scF=null;   // 적는 중인 폼 {id, i(-1 = 새로), l, u, at, s, note, open, msg}
-function scopeLineHTML(c){const l=scopesOf(c);return l.length?`<div class="obl"><span class="ol">범위현황판</span>${l.map(x=>okUrl(x.u)?`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc((SCS[x.s]||SCS[""])[0])} · 열기</a>`:`<span>${esc((SCS[x.s]||SCS[""])[0])} · 공유 전</span>`).join("")}</div>`:""}
+/* 고객용(보기 전용) 판: 고객에게는 이 링크만 보낸다 */
+const scCu=x=>okUrl(x.cu)?`<a class="btn ghost" href="${esc(x.cu)}" target="_blank" rel="noopener">고객용 열기</a><button type="button" class="chip" data-sccopy="${esc(x.cu)}" data-on="${x.copen?1:""}">고객용 링크 복사</button>`:"";
+const scCuSt=x=>okUrl(x.cu)?(x.copen?`<span class="st s-d">고객이 열 수 있음</span>`:`<span class="st s-w">공유 전</span>`):`<span class="src">따로 없음</span>`;
+let scF=null;   // 적는 중인 폼 {id, i(-1 = 새로), l, u, cu, at, s, note, open, copen, msg}
+function scopeLineHTML(c){const l=scopesOf(c);return l.length?`<div class="obl"><span class="ol">범위현황판</span>${l.map(x=>(okUrl(x.u)?`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc((SCS[x.s]||SCS[""])[0])} · ${okUrl(x.cu)?"내부용 ":""}열기</a>`:`<span>${esc((SCS[x.s]||SCS[""])[0])} · 공유 전</span>`)+(okUrl(x.cu)?`<a href="${esc(x.cu)}" target="_blank" rel="noopener">고객용 열기${x.copen?"":"(공유 전)"}</a>`:"")).join("")}</div>`:""}
 function scopeFormHTML(id){const f=scF;
  return `<div class="scf"><div class="obrow"><label class="obfl">이름<input id="scFl" maxlength="80" value="${esc(f.l)}" placeholder="예) 자사몰 웹챗 범위 선택판" autocomplete="off"></label>
- <label class="obfl">판 링크<input id="scFu" maxlength="300" value="${esc(f.u)}" placeholder="https://claude.ai/artifact/…" autocomplete="off"></label></div>
+ <label class="obfl">내부용 판 링크<input id="scFu" maxlength="300" value="${esc(f.u)}" placeholder="https://claude.ai/artifact/…" autocomplete="off"></label></div>
+ <div class="obrow"><label class="obfl">고객용 판 링크 (보기 전용 판 · 없으면 비워 두기)<input id="scFcu" maxlength="300" value="${esc(f.cu)}" placeholder="https://claude.ai/artifact/…" autocomplete="off"></label></div>
  <div class="obrow"><label class="obfl">상태<select id="scFs">${Object.entries(SCS).map(([k,[l]])=>`<option value="${k}"${f.s===k?" selected":""}>${l}</option>`).join("")}</select></label>
  <label class="obfl">기준일<input id="scFat" type="date" value="${esc(f.at)}"></label></div>
  <label class="obfl">한 줄 (보기 전용 계정에도 보입니다)<input id="scFnote" maxlength="200" value="${esc(f.note)}" placeholder="예) 월 약 ○○건 · AI 처리 ○○%" autocomplete="off"></label>
- <label class="obck1"><input type="checkbox" id="scFopen"${f.open?" checked":""}> 판을 공유했음 — 켜야 보기 전용 계정에 링크가 나갑니다</label>
+ <label class="obck1"><input type="checkbox" id="scFopen"${f.open?" checked":""}> 내부용 판을 공유했음 — 켜야 보기 전용 계정에 링크가 나갑니다</label>
+ <label class="obck1"><input type="checkbox" id="scFcopen"${f.copen?" checked":""}> 고객용 판의 공유를 켰음 — 고객이 링크를 열 수 있습니다</label>
  ${f.msg?`<p class="obmsg" role="alert">${esc(f.msg)}</p>`:""}
  <div class="obact"><button type="button" class="btn" data-scsave="${esc(id)}">저장</button><button type="button" class="btn ghost" data-scx>닫기</button>${f.i>=0?`<button type="button" class="chip" style="margin-left:auto" data-scdel="${esc(id)}">이 판 빼기</button>`:""}</div></div>`}
 function scopeBoxHTML(id){const l=scopesOf(custs[id]),on=scF&&scF.id===id;
  return `<div class="sec box"><div class="sch"><h3>범위현황판</h3>${on?"":`<button type="button" class="chip" style="margin-left:auto" data-scnew="${esc(id)}">+ 판 넣기</button>`}</div>
- ${l.map((x,i)=>`<div class="scp"><div><div class="t">${esc(x.l||"범위현황판")} ${scSt(x)}</div><div class="m">${scMeta(x)}${(Array.isArray(x.files)?x.files:[]).filter(f=>okUrl(f.u)).map(f=>` · <a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.l)}</a>`).join("")}${x.open?"":" · 아직 공유 전 표시"}</div></div><div class="r">${scOpen(x)}${on?"":`<button type="button" class="chip" data-scedit="${esc(id)}|${i}">고치기</button>`}</div></div>${on&&scF.i===i?scopeFormHTML(id):""}`).join("")||`<p class="empty" style="padding-left:0">아직 없습니다. 판이 나오면 「+ 판 넣기」에 링크를 붙여 주세요.</p>`}
+ ${l.map((x,i)=>`<div class="scp"><div><div class="t">${esc(x.l||"범위현황판")} ${scSt(x)}</div><div class="m">${scMeta(x)}${(Array.isArray(x.files)?x.files:[]).filter(f=>okUrl(f.u)).map(f=>` · <a href="${esc(f.u)}" target="_blank" rel="noopener">${esc(f.l)}</a>`).join("")}${x.open?"":okUrl(x.cu)?" · 보기 전용 계정에는 내부용 링크가 안 나감":" · 아직 공유 전 표시"}</div><div class="m" style="margin-top:4px">고객용 판 ${scCuSt(x)}</div></div><div class="r">${okUrl(x.cu)?scOpen(x).replace("판 열기","내부용 열기"):scOpen(x)}${scCu(x)}${on?"":`<button type="button" class="chip" data-scedit="${esc(id)}|${i}">고치기</button>`}</div></div>${on&&scF.i===i?scopeFormHTML(id):""}`).join("")||`<p class="empty" style="padding-left:0">아직 없습니다. 판이 나오면 「+ 판 넣기」에 링크를 붙여 주세요.</p>`}
  ${on&&scF.i<0?scopeFormHTML(id):""}${volBoxHTML(id)}</div>`}
 /* ---------- 월 문의 건수 · 예상 월 요금 (12/23) ---------- 견적용. 금액 · 건수는 내부 정보라 화면 코드에 적지 않고 문서에서만 받는다.
-   customers/<id>.vol = {at 기준일, ch:[{n 채널, v 월 건수(모르면 null), k "in" 견적에 넣음 | "may" 넣을지 미정 | "out" 뺌, src 근거}], r:[AI 처리율 낮음, 높음](없으면 전부 AI 가 끝낸 최대로 계산), base 월 운영관리비(원), per 완료건 단가(원), con 계약 금액이면 1(없으면 표준가), note} */
+   customers/<id>.vol = {at 기준일, ch:[{n 채널, v 월 건수(모르면 null), k "in" 견적에 넣음 | "may" 넣을지 미정 | "out" 뺌, src 근거}], r:[AI 처리율 낮음, 높음](없으면 전부 AI 가 끝낸 최대로 계산), base 월 운영관리비(원), per 완료건 단가(원), con 계약 금액이면 1 · 견적가면 2(없으면 표준가), note} */
 const volOf=c=>{const v=c?.vol;if(!v||!Array.isArray(v.ch))return null;const sum=k=>v.ch.filter(x=>x.k===k&&+x.v>0).reduce((a,x)=>a+ +x.v,0),r=Array.isArray(v.r)&&v.r.length===2?v.r:null,has=+v.base>=0&&+v.per>0&&v.base!=null;
  const fee=n=>!has||!n?null:(r||[100,100]).map(p=>+v.base+Math.round(n*p/100)*+v.per);
  return {...v,r,inn:sum("in"),may:sum("may"),blank:v.ch.filter(x=>x.k!=="out"&&!(+x.v>0)).map(x=>x.n),fee}};
@@ -1255,7 +1262,7 @@ const cnum=n=>Math.round(n).toLocaleString("ko-KR"),manw=n=>(Math.round(n/1000)/
 const feeTxt=(v,n)=>{const f=v.fee(n);return !f?"":f[0]===f[1]?`최대 ${manw(f[1])}만 원`:`${manw(f[0])}~${manw(f[1])}만 원`};
 const VK={in:"",may:"넣을지 미정",out:"뺌"};
 const volCh=v=>v.ch.map(x=>`<div${x.k==="out"?' class="src"':""}>${esc(x.n)} <b>${+x.v>0?cnum(+x.v)+"건":"건수 모름"}</b>${VK[x.k]?` <span class="st s-t">${VK[x.k]}</span>`:""}${x.src?` <span class="src">${esc(x.src)}</span>`:""}</div>`).join("");
-const volFee=v=>{const a=feeTxt(v,v.inn),b=v.may?feeTxt(v,v.inn+v.may):"";return a||b?`${a?`<b>${a}</b>`:""}${b?`<div class="src">미정 채널까지 넣으면 ${b}</div>`:""}<div class="src">월 ${manw(+v.base)}만 + 완료건 ${cnum(+v.per)}원 · ${v.con?"계약 금액":"표준가"}</div>`:`<span class="src">${v.inn||v.may?"요금 조건 확인 필요":"건수부터 확인 필요"}</span>`};
+const volFee=v=>{const a=feeTxt(v,v.inn),b=v.may?feeTxt(v,v.inn+v.may):"";return a||b?`${a?`<b>${a}</b>`:""}${b?`<div class="src">미정 채널까지 넣으면 ${b}</div>`:""}<div class="src">월 ${manw(+v.base)}만 + 완료건 ${cnum(+v.per)}원 · ${v.con===2?"견적가":v.con?"계약 금액":"표준가"}</div>`:`<span class="src">${v.inn||v.may?"요금 조건 확인 필요":"건수부터 확인 필요"}</span>`};
 const volRate=v=>v.r?`${+v.r[0]}~${+v.r[1]}%`:`<span class="src">분석 전</span>`;
 function volListHTML(ids){const l=ids.filter(id=>volOf(custs[id]));if(!l.length)return"";
  return `<div class="sec box"><h3>월 문의 건수 · 예상 월 요금</h3><p class="src" style="margin:0 0 6px">예상 월 요금 = 월 운영관리비 + AI가 끝낸 건수 × 완료건 단가. AI 처리율을 아직 모르는 곳은 전부 AI가 끝냈을 때의 최대 금액입니다. VAT · 구축비 · 실비 별도.</p>
@@ -1266,27 +1273,29 @@ function volBoxHTML(id){const v=volOf(custs[id]);if(!v)return"";
 /* 모아 보기: 용석님 「범위현황판」 탭과 보기 전용 화면이 같이 쓴다 */
 function scopeListHTML(){
  const ids=custIds(),byStage=(a,b)=>(stageOf(a)||9)-(stageOf(b)||9),have=ids.filter(id=>scopesOf(custs[id]).length).sort(byStage),none=ids.filter(id=>isMyCust(id)&&!scopesOf(custs[id]).length).sort(byStage);
- const row=id=>scopesOf(custs[id]).map(x=>`<tr><td>${isMyCust(id)?`<button type="button" class="cchip" data-go="${esc(id)}">${esc(cname(id))}</button>`:`<b>${esc(cname(id))}</b>`}</td><td class="src">${stageOf(id)?`${stageOf(id)}단계 · ${esc(STAGES[stageOf(id)-1][1])}`:"담당 아님"}</td><td>${esc(x.l||"범위현황판")}${x.note?`<div class="src">${esc(x.note)}</div>`:""}</td><td>${scSt(x)}</td><td class="src">${x.at?esc(x.at):""}</td><td>${okUrl(x.u)?`<a href="${esc(x.u)}" target="_blank" rel="noopener">열기</a>`:`<span class="src">공유 전</span>`}</td></tr>`).join("");
- const tb=l=>`<table class="stack"><thead><tr><th>고객사</th><th>단계</th><th>판</th><th>상태</th><th>기준일</th><th>링크</th></tr></thead><tbody>${l.map(row).join("")}</tbody></table>`;
+ const ro=RO(),row=id=>scopesOf(custs[id]).map(x=>`<tr><td>${isMyCust(id)?`<button type="button" class="cchip" data-go="${esc(id)}">${esc(cname(id))}</button>`:`<b>${esc(cname(id))}</b>`}</td><td class="src">${stageOf(id)?`${stageOf(id)}단계 · ${esc(STAGES[stageOf(id)-1][1])}`:"담당 아님"}</td><td>${esc(x.l||"범위현황판")}${x.note?`<div class="src">${esc(x.note)}</div>`:""}</td><td>${scSt(x)}</td><td class="src">${x.at?esc(x.at):""}</td><td>${okUrl(x.u)?`<a href="${esc(x.u)}" target="_blank" rel="noopener">열기</a>`:`<span class="src">공유 전</span>`}</td>${ro?"":`<td>${okUrl(x.cu)?`<a href="${esc(x.cu)}" target="_blank" rel="noopener">열기</a> <button type="button" class="chip" data-sccopy="${esc(x.cu)}" data-on="${x.copen?1:""}">링크 복사</button><div style="margin-top:4px">${scCuSt(x)}</div>`:scCuSt(x)}</td>`}</tr>`).join("");
+ const tb=l=>`<table class="stack"><thead><tr><th>고객사</th><th>단계</th><th>판</th><th>상태</th><th>기준일</th><th>${ro?"링크":"내부용 판"}</th>${ro?"":"<th>고객용 판</th>"}</tr></thead><tbody>${l.map(row).join("")}</tbody></table>`;
  const mine=have.filter(isMyCust),oth=have.filter(id=>!isMyCust(id));
- return `<div class="sech" style="margin-top:6px"><h2>범위현황판</h2><p>판이 있는 고객사 ${have.length}곳 · 담당 중 아직 없는 곳 ${none.length}곳</p></div>
+ return `<div class="sech" style="margin-top:6px"><h2>범위현황판</h2><p>판이 있는 고객사 ${have.length}곳 · 담당 중 아직 없는 곳 ${none.length}곳${ro?"":" · 고객에게는 「고객용 판」 링크만 보냅니다"}</p></div>
  <div class="box">${mine.length?tb(mine):`<p class="empty">아직 없습니다.</p>`}</div>
  ${volListHTML(ids.filter(isMyCust).sort(byStage))}
  ${none.length?`<div class="sec box"><h3>담당 중 판이 아직 없는 곳</h3><p class="row" style="display:flex;flex-wrap:wrap;gap:6px;margin:0">${none.map(id=>`<button type="button" class="cchip" data-go="${esc(id)}">${esc(cname(id))}</button>`).join("")}</p></div>`:""}
  ${oth.length?`<div class="sec box"><h3>담당 아님 고객사</h3>${tb(oth)}</div>`:""}`}
 function renderScope(){$("#vScope").innerHTML=scopeListHTML()}
 document.addEventListener("click",async e=>{const t=e.target;
- const nw=t.closest("[data-scnew]");if(nw){scF={id:nw.dataset.scnew,i:-1,l:"",u:"",at:TODAY,s:"draft",note:"",open:false,msg:""};renderCust(view);$("#scFl")?.focus();return}
- const ed=t.closest("[data-scedit]");if(ed){const [id,i]=ed.dataset.scedit.split("|"),x=scopesOf(custs[id])[+i];if(!x)return;scF={id,i:+i,was:x.u||"",l:x.l||"",u:x.u||"",at:x.at||"",s:SCS[x.s]?x.s||"":"",note:x.note||"",open:!!x.open,msg:""};renderCust(view);$("#scFl")?.focus();return}
+ const cp=t.closest("[data-sccopy]");if(cp){try{await navigator.clipboard.writeText(cp.dataset.sccopy);toast(cp.dataset.on?"고객용 링크를 복사했습니다.":"고객용 링크를 복사했습니다. 아직 공유 전이라, 판의 공유 메뉴를 켜야 고객이 열 수 있습니다.")}catch(err){prompt("고객용 링크입니다. 복사해 주세요.",cp.dataset.sccopy)}return}
+ const nw=t.closest("[data-scnew]");if(nw){scF={id:nw.dataset.scnew,i:-1,l:"",u:"",cu:"",at:TODAY,s:"draft",note:"",open:false,copen:false,msg:""};renderCust(view);$("#scFl")?.focus();return}
+ const ed=t.closest("[data-scedit]");if(ed){const [id,i]=ed.dataset.scedit.split("|"),x=scopesOf(custs[id])[+i];if(!x)return;scF={id,i:+i,was:x.u||"",l:x.l||"",u:x.u||"",cu:x.cu||"",at:x.at||"",s:SCS[x.s]?x.s||"":"",note:x.note||"",open:!!x.open,copen:!!x.copen,msg:""};renderCust(view);$("#scFl")?.focus();return}
  if(t.closest("[data-scx]")){scF=null;renderCust(view);return}
  const sv=t.closest("[data-scsave],[data-scdel]");if(!sv||!scF||!db)return;
- const id=scF.id,del=!!sv.dataset.scdel,list=scopesOf(custs[id]).map(x=>({...x})),u=scF.u.trim();
+ const id=scF.id,del=!!sv.dataset.scdel,list=scopesOf(custs[id]).map(x=>({...x})),u=scF.u.trim(),cu=scF.cu.trim();
  if(scF.i>=0&&(list[scF.i]?.u||"")!==scF.was){scF.msg="그사이 목록이 바뀌었습니다. 닫고 다시 열어 주세요.";renderCust(view);return}
  if(del){if(!confirm("이 판을 목록에서 뺄까요? (판 자체는 그대로 남습니다)"))return;list.splice(scF.i,1)}
  else{if(!okUrl(u)){scF.msg="https:// 로 시작하는 판 링크를 적어 주세요.";renderCust(view);return}
-  const x={...(scF.i>=0?list[scF.i]:{}),l:scF.l.trim()||"범위현황판",u,at:scF.at,s:scF.s,note:scF.note.trim(),open:scF.open?1:0};if(scF.i>=0)list[scF.i]=x;else list.push(x)}
+  if(cu&&(!okUrl(cu)||cu===u)){scF.msg=cu===u?"고객용 칸에 내부용과 같은 링크가 들어 있습니다. 보기 전용 판의 링크를 적어 주세요.":"고객용 판도 https:// 로 시작하는 링크를 적어 주세요.";renderCust(view);return}
+  const x={...(scF.i>=0?list[scF.i]:{}),l:scF.l.trim()||"범위현황판",u,at:scF.at,s:scF.s,note:scF.note.trim(),open:scF.open?1:0,cu,copen:cu&&scF.copen?1:0};if(scF.i>=0)list[scF.i]=x;else list.push(x)}
  sv.disabled=true;if(await saveCust(id,{scopes:list})){scF=null;toast(del?"목록에서 뺐습니다.":"저장했습니다.");renderCust(view)}else sv.disabled=false});
-for(const ev of ["input","change"])document.addEventListener(ev,e=>{const k=scF&&/^scF(l|u|at|s|note|open)$/.exec(e.target.id||"");if(k)scF[k[1]]=k[1]==="open"?e.target.checked:e.target.value});
+for(const ev of ["input","change"])document.addEventListener(ev,e=>{const k=scF&&/^scF(l|u|cu|at|s|note|open|copen)$/.exec(e.target.id||"");if(k)scF[k[1]]=/open$/.test(k[1])?e.target.checked:e.target.value});
 
 /* ---------- 보기 전용 화면 ---------- 뒷단이 추려 준 것(브랜드 · 계정 · 범위현황판 · 일정 · 비용 · 문의)만 있다. 고치는 단추는 없다.
    일정 · 비용 · 문의는 전체 화면의 칸(#vCal · #vCost · #vLead)을 그대로 쓴다 */
